@@ -1,116 +1,133 @@
 (() => {
   "use strict";
 
-  const canvas = document.getElementById("scene-canvas");
+  const canvas = document.getElementById("map-canvas");
   const ctx = canvas.getContext("2d");
 
-  // HUD elements
   const phaseLabelEl = document.getElementById("phase-label");
   const phaseNameEl = document.getElementById("phase-name");
-  const hudStatusEl = document.getElementById("hud-status");
-  const hudTargetEl = document.getElementById("hud-target");
+  const hudCheckpointsEl = document.getElementById("hud-checkpoints");
+  const hudTotalPwrEl = document.getElementById("hud-total-pwr");
   const hudTimeEl = document.getElementById("hud-time");
-  const scopeAngleEl = document.getElementById("scope-angle");
-  const scopeDiffEl = document.getElementById("scope-diff");
-  const scopeSlider = document.getElementById("scope-slider");
-  const btnDown5 = document.getElementById("btn-down-5");
-  const btnDown05 = document.getElementById("btn-down-05");
-  const btnUp05 = document.getElementById("btn-up-05");
-  const btnUp5 = document.getElementById("btn-up-5");
-  const btnAction = document.getElementById("btn-action");
+
+  const batBtnA = document.getElementById("bat-btn-a");
+  const batBtnB = document.getElementById("bat-btn-b");
+  const batAPctEl = document.getElementById("bat-a-pct");
+  const batBPctEl = document.getElementById("bat-b-pct");
+  const batAFillEl = document.getElementById("bat-a-fill");
+  const batBFillEl = document.getElementById("bat-b-fill");
+  const chargeBadgeEl = document.getElementById("charge-badge");
+  const btnSwitchBat = document.getElementById("btn-switch-bat");
   const controlsHintEl = document.getElementById("controls-hint");
 
   const overlayEl = document.getElementById("phase-overlay");
   const overlayKickerEl = document.getElementById("overlay-kicker");
   const overlayTitleEl = document.getElementById("overlay-title");
   const overlayTimeEl = document.getElementById("overlay-time");
-  const overlaySpanEl = document.getElementById("overlay-span");
+  const overlayBatteryEl = document.getElementById("overlay-battery");
   const btnNextPhase = document.getElementById("btn-next-phase");
   const btnRestart = document.getElementById("btn-restart");
   const btnSound = document.getElementById("btn-sound");
   const soundWave1 = document.getElementById("sound-wave-1");
   const soundWave2 = document.getElementById("sound-wave-2");
 
-  // Phases: two islands separated by a deep chasm with different vertical offsets
+  // 4 Phases with 3 checkpoints and a recharge station (normalized 0..1 map coords)
   const PHASES = [
-    { name: "Ironwood Chasm", leftY: 0.56, rightY: 0.56, spanLabel: "380 m" },
-    { name: "Sunspire Rift", leftY: 0.61, rightY: 0.49, spanLabel: "420 m" },
-    { name: "Basalt Gorge", leftY: 0.47, rightY: 0.63, spanLabel: "460 m" },
-    { name: "Skyline Abyss", leftY: 0.64, rightY: 0.42, spanLabel: "510 m" },
-    { name: "Sovereign Divide", leftY: 0.42, rightY: 0.66, spanLabel: "560 m" },
+    {
+      name: "Sector Meridian",
+      start: { x: 0.16, y: 0.56 },
+      station: { x: 0.5, y: 0.52, r: 58 },
+      checkpoints: [
+        { label: "CP 1", x: 0.34, y: 0.28 },
+        { label: "CP 2", x: 0.72, y: 0.26 },
+        { label: "CP 3", x: 0.78, y: 0.68 },
+      ],
+      drainRate: 13.5,
+    },
+    {
+      name: "Outer Relay",
+      start: { x: 0.14, y: 0.72 },
+      station: { x: 0.48, y: 0.48, r: 56 },
+      checkpoints: [
+        { label: "CP 1", x: 0.22, y: 0.24 },
+        { label: "CP 2", x: 0.66, y: 0.22 },
+        { label: "CP 3", x: 0.84, y: 0.66 },
+      ],
+      drainRate: 15.5,
+    },
+    {
+      name: "Long Horizon",
+      start: { x: 0.5, y: 0.8 },
+      station: { x: 0.5, y: 0.46, r: 54 },
+      checkpoints: [
+        { label: "CP 1", x: 0.16, y: 0.26 },
+        { label: "CP 2", x: 0.84, y: 0.24 },
+        { label: "CP 3", x: 0.82, y: 0.72 },
+      ],
+      drainRate: 17.5,
+    },
+    {
+      name: "Deep Transit",
+      start: { x: 0.14, y: 0.5 },
+      station: { x: 0.52, y: 0.62, r: 52 },
+      checkpoints: [
+        { label: "CP 1", x: 0.26, y: 0.22 },
+        { label: "CP 2", x: 0.86, y: 0.24 },
+        { label: "CP 3", x: 0.86, y: 0.78 },
+      ],
+      drainRate: 19.5,
+    },
   ];
-
-  const ALIGN_TOLERANCE = 1.2; // degrees
 
   // Audio
   let soundEnabled = true;
   let audioCtx = null;
-
   function ensureAudio() {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) audioCtx = new AC();
     }
-    if (audioCtx && audioCtx.state === "suspended") {
-      audioCtx.resume().catch(() => {});
-    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
   }
-
-  function playBuildSound() {
+  function playTone(freqs, dur = 0.25) {
     if (!soundEnabled) return;
     ensureAudio();
     if (!audioCtx) return;
     const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(180, now);
-    osc.frequency.exponentialRampToValueAtTime(620, now + 0.55);
-    gain.gain.setValueAtTime(0.06, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start(now);
-    osc.stop(now + 0.62);
-  }
-
-  function playVictoryChime() {
-    if (!soundEnabled) return;
-    ensureAudio();
-    if (!audioCtx) return;
-    const now = audioCtx.currentTime;
-    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+    freqs.forEach((f, i) => {
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.type = "triangle";
-      osc.frequency.setValueAtTime(freq, now + i * 0.09);
-      gain.gain.setValueAtTime(0.0001, now + i * 0.09);
-      gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.09 + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.65);
+      osc.frequency.setValueAtTime(f, now + i * 0.08);
+      gain.gain.setValueAtTime(0.0001, now + i * 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.12, now + i * 0.08 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + dur);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
-      osc.start(now + i * 0.09);
-      osc.stop(now + i * 0.09 + 0.7);
+      osc.start(now + i * 0.08);
+      osc.stop(now + i * 0.08 + dur + 0.05);
     });
   }
 
   // State
   let currentPhaseIndex = 0;
-  let scopeAngle = 0; // degrees, negative = tilting UP
-  let bridgeBuilt = false;
-  let bridgeProgress = 0; // 0..1 animation
-  let crossing = false;
-  let playerProgress = 0; // 0..1 along bridge
-  let phaseComplete = false;
+  let phase = PHASES[0];
+  let checkpoints = [];
+  let batA = 100;
+  let batB = 100;
+  let activeBat = "A";
+  let status = "playing"; // "playing" | "won" | "failed"
   let elapsedTime = 0;
   let worldTime = 0;
-  let hasInteracted = false;
+  let hasMoved = false;
   let particles = [];
-  let mist = [];
+  let trail = [];
+
+  const player = { x: 0, y: 0, angle: 0 };
+  const input = { up: false, down: false, left: false, right: false };
 
   let width = 1280;
   let height = 720;
-
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     width = window.innerWidth;
@@ -122,18 +139,9 @@
   window.addEventListener("resize", resize);
   resize();
 
-  function seedMist() {
-    mist = [];
-    for (let i = 0; i < 24; i++) {
-      mist.push({
-        x: Math.random(),
-        y: 0.72 + Math.random() * 0.28,
-        r: 70 + Math.random() * 110,
-        speed: 0.006 + Math.random() * 0.012,
-      });
-    }
+  function toScreen(pt) {
+    return { x: pt.x * width, y: pt.y * height };
   }
-  seedMist();
 
   function formatTime(sec) {
     const m = Math.floor(sec / 60);
@@ -141,147 +149,128 @@
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }
 
-  function getGeometry() {
-    const p = PHASES[currentPhaseIndex];
-    const leftEdgeX = width * 0.27;
-    const rightEdgeX = width * 0.73;
-    const leftY = height * p.leftY;
-    const rightY = height * p.rightY;
-    // Transit scope pivot on left island edge
-    const scopeX = leftEdgeX - 24;
-    const scopeY = leftY - 22;
-    // Receiving prism pedestal on right island edge
-    const prismX = rightEdgeX + 24;
-    const prismY = rightY - 22;
-    // Angle in degrees where positive = aiming UP (inverted screen Y)
-    const targetAngle =
-      (Math.atan2(-(prismY - scopeY), prismX - scopeX) * 180) / Math.PI;
-    return { leftEdgeX, rightEdgeX, leftY, rightY, scopeX, scopeY, prismX, prismY, targetAngle };
-  }
-
   function loadPhase(index) {
     currentPhaseIndex = index % PHASES.length;
-    const p = PHASES[currentPhaseIndex];
-    scopeAngle = currentPhaseIndex === 0 ? 12 : -14 + (currentPhaseIndex % 2) * 28;
-    bridgeBuilt = false;
-    bridgeProgress = 0;
-    crossing = false;
-    playerProgress = 0;
-    phaseComplete = false;
+    phase = PHASES[currentPhaseIndex];
+    checkpoints = phase.checkpoints.map((c) => ({ ...c, reached: false }));
+    player.x = phase.start.x;
+    player.y = phase.start.y;
+    player.angle = -Math.PI / 4;
+    batA = 100;
+    batB = 100;
+    activeBat = "A";
+    status = "playing";
     elapsedTime = 0;
     particles = [];
+    trail = [];
 
     phaseLabelEl.textContent = `PHASE ${currentPhaseIndex + 1} OF ${PHASES.length}`;
-    phaseNameEl.textContent = p.name;
+    phaseNameEl.textContent = phase.name;
     overlayEl.classList.add("hidden");
-    syncUI();
-  }
-
-  function setScopeAngle(deg) {
-    if (bridgeBuilt || phaseComplete) return;
-    if (!hasInteracted) {
-      hasInteracted = true;
-      controlsHintEl.classList.add("hidden");
-    }
-    scopeAngle = Math.max(-28, Math.min(28, Math.round(deg * 2) / 2));
-    syncUI();
+    syncUI(false, false);
   }
 
   function spawnBurst(x, y, color) {
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < 24; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 60 + Math.random() * 170;
-      particles.push({
-        x,
-        y,
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd,
-        size: 2.5 + Math.random() * 4,
-        life: 1,
-        color,
-      });
+      const spd = 45 + Math.random() * 140;
+      particles.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life: 1, color, size: 2.5 + Math.random() * 3.5 });
     }
   }
 
-  function triggerAction() {
-    if (phaseComplete) {
-      loadPhase(currentPhaseIndex + 1);
-      return;
-    }
-    const geo = getGeometry();
-    const diff = Math.abs(scopeAngle - geo.targetAngle);
-    if (!bridgeBuilt && diff <= ALIGN_TOLERANCE) {
-      bridgeBuilt = true;
-      scopeAngle = geo.targetAngle;
-      playBuildSound();
-      spawnBurst(geo.prismX, geo.prismY, "#45f3ff");
-      syncUI();
-    } else if (bridgeBuilt && bridgeProgress >= 0.99 && !crossing) {
-      crossing = true;
-      syncUI();
-    }
+  function switchBattery(target) {
+    if (status !== "playing") return;
+    activeBat = target || (activeBat === "A" ? "B" : "A");
+    syncUI(false, false);
   }
 
-  function syncUI() {
-    const geo = getGeometry();
-    const diff = Math.abs(scopeAngle - geo.targetAngle);
-    const aligned = diff <= ALIGN_TOLERANCE;
+  function syncUI(isMoving, isCharging) {
+    const reached = checkpoints.filter((c) => c.reached).length;
+    const totalPct = Math.round((batA + batB) / 2);
 
-    scopeSlider.value = String(scopeAngle);
-    scopeSlider.disabled = bridgeBuilt;
-    scopeAngleEl.textContent = `${scopeAngle >= 0 ? "+" : ""}${scopeAngle.toFixed(1)}°`;
-    hudTargetEl.textContent = `${geo.targetAngle >= 0 ? "+" : ""}${geo.targetAngle.toFixed(1)}°`;
+    hudCheckpointsEl.textContent = `${reached} / 3`;
+    hudTotalPwrEl.textContent = `${totalPct}%`;
+    hudTimeEl.textContent = formatTime(elapsedTime);
 
-    if (bridgeBuilt) {
-      scopeDiffEl.textContent = "LOCKED";
-      scopeDiffEl.classList.add("aligned");
-      hudStatusEl.textContent = crossing ? "CROSSING" : "BRIDGE READY";
-      btnAction.disabled = crossing;
-      btnAction.classList.remove("ready");
-      btnAction.classList.add("cross");
-      btnAction.textContent = crossing ? "Crossing…" : "Cross Bridge →";
+    batAPctEl.textContent = `${Math.round(batA)}%`;
+    batBPctEl.textContent = `${Math.round(batB)}%`;
+    batAFillEl.style.width = `${Math.max(0, Math.min(100, batA))}%`;
+    batBFillEl.style.width = `${Math.max(0, Math.min(100, batB))}%`;
+
+    batAFillEl.classList.toggle("low", batA < 25);
+    batBFillEl.classList.toggle("low", batB < 25);
+    batBtnA.classList.toggle("active", activeBat === "A");
+    batBtnB.classList.toggle("active", activeBat === "B");
+    batBtnA.classList.toggle("empty", batA <= 0);
+    batBtnB.classList.toggle("empty", batB <= 0);
+
+    if (isCharging) {
+      chargeBadgeEl.textContent = "RECHARGING";
+      chargeBadgeEl.className = "charge-badge charging";
+    } else if (isMoving) {
+      chargeBadgeEl.textContent = `DRAINING BAT ${activeBat}`;
+      chargeBadgeEl.className = "charge-badge draining";
     } else {
-      scopeDiffEl.textContent = aligned ? "ALIGNED" : `Δ ${diff.toFixed(1)}°`;
-      scopeDiffEl.classList.toggle("aligned", aligned);
-      hudStatusEl.textContent = aligned ? "READY TO BUILD" : "AIM SCOPE";
-      btnAction.disabled = !aligned;
-      btnAction.classList.toggle("ready", aligned);
-      btnAction.classList.remove("cross");
-      btnAction.textContent = aligned ? "Build Laser Bridge" : "Align Scope";
+      chargeBadgeEl.textContent = "STANDBY";
+      chargeBadgeEl.className = "charge-badge";
     }
   }
 
-  // Events
-  scopeSlider.addEventListener("input", () => {
-    ensureAudio();
-    setScopeAngle(Number(scopeSlider.value));
-  });
-  btnDown5.addEventListener("click", () => { ensureAudio(); setScopeAngle(scopeAngle - 5); });
-  btnDown05.addEventListener("click", () => { ensureAudio(); setScopeAngle(scopeAngle - 0.5); });
-  btnUp05.addEventListener("click", () => { ensureAudio(); setScopeAngle(scopeAngle + 0.5); });
-  btnUp5.addEventListener("click", () => { ensureAudio(); setScopeAngle(scopeAngle + 5); });
-  btnAction.addEventListener("click", () => { ensureAudio(); triggerAction(); });
+  // Input
+  const KEY_MAP = {
+    ArrowUp: "up", KeyW: "up",
+    ArrowDown: "down", KeyS: "down",
+    ArrowLeft: "left", KeyA: "left",
+    ArrowRight: "right", KeyD: "right",
+  };
+  const dirBtns = {
+    up: document.querySelector('.dir-btn[data-dir="up"]'),
+    down: document.querySelector('.dir-btn[data-dir="down"]'),
+    left: document.querySelector('.dir-btn[data-dir="left"]'),
+    right: document.querySelector('.dir-btn[data-dir="right"]'),
+  };
+
+  function setDir(dir, active) {
+    input[dir] = active;
+    if (dirBtns[dir]) dirBtns[dir].classList.toggle("active", active);
+    if (active && !hasMoved) {
+      hasMoved = true;
+      controlsHintEl.classList.add("hidden");
+    }
+  }
 
   window.addEventListener("keydown", (e) => {
-    if (e.code === "ArrowUp" || e.code === "KeyW") {
-      e.preventDefault();
-      ensureAudio();
-      setScopeAngle(scopeAngle + (e.shiftKey ? 5 : 0.5));
-    } else if (e.code === "ArrowDown" || e.code === "KeyS") {
-      e.preventDefault();
-      ensureAudio();
-      setScopeAngle(scopeAngle - (e.shiftKey ? 5 : 0.5));
-    } else if (e.code === "ArrowRight" || e.code === "KeyD" || e.code === "Enter" || e.code === "Space") {
-      e.preventDefault();
-      ensureAudio();
-      triggerAction();
-    } else if (e.code === "KeyR" && !phaseComplete) {
-      loadPhase(currentPhaseIndex);
+    const dir = KEY_MAP[e.code];
+    if (dir) { e.preventDefault(); ensureAudio(); setDir(dir, true); }
+    else if (e.code === "KeyQ") switchBattery();
+    else if (e.code === "KeyR") loadPhase(currentPhaseIndex);
+    else if ((e.code === "Enter" || e.code === "Space") && status !== "playing") {
+      loadPhase(status === "won" ? currentPhaseIndex + 1 : currentPhaseIndex);
     }
   });
+  window.addEventListener("keyup", (e) => {
+    const dir = KEY_MAP[e.code];
+    if (dir) setDir(dir, false);
+  });
+  window.addEventListener("blur", () => {
+    ["up", "down", "left", "right"].forEach((d) => setDir(d, false));
+  });
 
+  Object.entries(dirBtns).forEach(([dir, btn]) => {
+    if (!btn) return;
+    btn.addEventListener("pointerdown", (e) => { e.preventDefault(); ensureAudio(); setDir(dir, true); });
+    btn.addEventListener("pointerup", (e) => { e.preventDefault(); setDir(dir, false); });
+    btn.addEventListener("pointerleave", (e) => { e.preventDefault(); setDir(dir, false); });
+    btn.addEventListener("pointercancel", (e) => { e.preventDefault(); setDir(dir, false); });
+  });
+
+  batBtnA.addEventListener("click", () => switchBattery("A"));
+  batBtnB.addEventListener("click", () => switchBattery("B"));
+  btnSwitchBat.addEventListener("click", () => switchBattery());
   btnRestart.addEventListener("click", () => loadPhase(currentPhaseIndex));
-  btnNextPhase.addEventListener("click", () => loadPhase(currentPhaseIndex + 1));
+  btnNextPhase.addEventListener("click", () => {
+    loadPhase(status === "won" ? currentPhaseIndex + 1 : currentPhaseIndex);
+  });
 
   btnSound.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
@@ -290,234 +279,214 @@
     soundWave2.style.display = soundEnabled ? "block" : "none";
   });
 
-  // Drawing
-  function drawSkyAndChasm() {
-    const sky = ctx.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, "#10324a");
-    sky.addColorStop(0.45, "#19506e");
-    sky.addColorStop(0.75, "#0d2838");
-    sky.addColorStop(1, "#040c14");
-    ctx.fillStyle = sky;
+  // Update & Render
+  function update(dt) {
+    worldTime += dt;
+    let isMoving = false;
+    let isCharging = false;
+
+    if (status === "playing") {
+      elapsedTime += dt;
+
+      let ix = 0, iy = 0;
+      if (input.left) ix -= 1;
+      if (input.right) ix += 1;
+      if (input.up) iy -= 1;
+      if (input.down) iy += 1;
+
+      const hasPower = batA > 0 || batB > 0;
+      if ((ix !== 0 || iy !== 0) && hasPower) {
+        isMoving = true;
+        const len = Math.hypot(ix, iy);
+        ix /= len; iy /= len;
+        const speed = 260;
+        player.x = Math.max(0.04, Math.min(0.96, player.x + (ix * speed * dt) / width));
+        player.y = Math.max(0.06, Math.min(0.94, player.y + (iy * speed * dt) / height));
+        player.angle = Math.atan2(iy, ix);
+
+        const drain = phase.drainRate * dt;
+        if (activeBat === "A") {
+          batA = Math.max(0, batA - drain);
+          if (batA <= 0 && batB > 0) activeBat = "B";
+        } else {
+          batB = Math.max(0, batB - drain);
+          if (batB <= 0 && batA > 0) activeBat = "A";
+        }
+
+        if (trail.length === 0 || Math.hypot(player.x - trail[trail.length - 1].x, player.y - trail[trail.length - 1].y) > 0.012) {
+          trail.push({ x: player.x, y: player.y });
+          if (trail.length > 70) trail.shift();
+        }
+      }
+
+      const ps = toScreen(player);
+      const st = toScreen(phase.station);
+      if (Math.hypot(ps.x - st.x, ps.y - st.y) <= phase.station.r) {
+        if (batA < 100 || batB < 100) {
+          isCharging = true;
+          batA = Math.min(100, batA + 34 * dt);
+          batB = Math.min(100, batB + 34 * dt);
+        }
+      }
+
+      checkpoints.forEach((cp) => {
+        if (cp.reached) return;
+        const cs = toScreen(cp);
+        if (Math.hypot(ps.x - cs.x, ps.y - cs.y) <= 34) {
+          cp.reached = true;
+          spawnBurst(cs.x, cs.y, "#6df5c8");
+          playTone([523.25, 659.25], 0.25);
+        }
+      });
+
+      const allReached = checkpoints.every((c) => c.reached);
+      const remainingPct = Math.round((batA + batB) / 2);
+
+      if (allReached && remainingPct > 0) {
+        status = "won";
+        playTone([523.25, 659.25, 783.99, 1046.5], 0.5);
+        const isLast = currentPhaseIndex === PHASES.length - 1;
+        overlayKickerEl.textContent = isLast ? "ALL PHASES COMPLETE" : `PHASE ${currentPhaseIndex + 1} COMPLETE`;
+        overlayTitleEl.textContent = isLast ? "Navigation Master!" : "Checkpoints Cleared!";
+        overlayTimeEl.textContent = formatTime(elapsedTime);
+        overlayBatteryEl.textContent = `${remainingPct}%`;
+        btnNextPhase.textContent = isLast ? "Play Again" : "Next Phase";
+        setTimeout(() => overlayEl.classList.remove("hidden"), 350);
+      } else if (batA <= 0 && batB <= 0 && !isCharging) {
+        status = "failed";
+        playTone([220, 165], 0.35);
+        overlayKickerEl.textContent = "POWER DEPLETED";
+        overlayTitleEl.textContent = "Batteries Empty!";
+        overlayTimeEl.textContent = formatTime(elapsedTime);
+        overlayBatteryEl.textContent = "0%";
+        btnNextPhase.textContent = "Retry Phase";
+        setTimeout(() => overlayEl.classList.remove("hidden"), 250);
+      }
+
+      syncUI(isMoving, isCharging);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= 0.94; p.vy *= 0.94;
+      p.life -= dt * 1.1;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  function drawMap() {
+    const g = ctx.createRadialGradient(width * 0.5, height * 0.5, 60, width * 0.5, height * 0.5, Math.max(width, height) * 0.72);
+    g.addColorStop(0, "#0f4259");
+    g.addColorStop(1, "#061d29");
+    ctx.fillStyle = g;
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle stars near top
-    ctx.fillStyle = "rgba(255, 248, 224, 0.35)";
-    for (let i = 0; i < 28; i++) {
-      const sx = ((i * 197) % 1000) / 1000 * width;
-      const sy = ((i * 89) % 340) / 1000 * height;
-      ctx.beginPath();
-      ctx.arc(sx, sy, (i % 3 === 0 ? 1.8 : 1.1), 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Distant mountain silhouettes behind chasm
-    ctx.fillStyle = "rgba(7, 25, 38, 0.65)";
+    ctx.strokeStyle = "rgba(120, 210, 230, 0.08)";
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(0, height * 0.65);
-    ctx.lineTo(width * 0.18, height * 0.5);
-    ctx.lineTo(width * 0.36, height * 0.62);
-    ctx.lineTo(width * 0.52, height * 0.44);
-    ctx.lineTo(width * 0.68, height * 0.6);
-    ctx.lineTo(width * 0.86, height * 0.48);
-    ctx.lineTo(width, height * 0.64);
-    ctx.lineTo(width, height);
-    ctx.lineTo(0, height);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  function drawMist() {
-    for (const m of mist) {
-      m.x += m.speed * 0.016;
-      if (m.x > 1.2) m.x = -0.2;
-      const mx = m.x * width;
-      const my = m.y * height;
-      const g = ctx.createRadialGradient(mx, my, 10, mx, my, m.r);
-      g.addColorStop(0, "rgba(130, 210, 230, 0.12)");
-      g.addColorStop(1, "rgba(130, 210, 230, 0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(mx, my, m.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  function drawIslands(geo) {
-    // Left Origin Island
-    ctx.fillStyle = "#2b424d";
-    ctx.beginPath();
-    ctx.moveTo(0, geo.leftY);
-    ctx.lineTo(geo.leftEdgeX, geo.leftY);
-    ctx.lineTo(geo.leftEdgeX - 38, height);
-    ctx.lineTo(0, height);
-    ctx.closePath();
-    ctx.fill();
-
-    // Lush grass top on left island
-    ctx.fillStyle = "#4c8e54";
-    ctx.fillRect(0, geo.leftY - 8, geo.leftEdgeX + 2, 18);
-    ctx.fillStyle = "#6ab46b";
-    ctx.fillRect(0, geo.leftY - 8, geo.leftEdgeX + 2, 6);
-
-    // Right Destination Island
-    ctx.fillStyle = "#2b424d";
-    ctx.beginPath();
-    ctx.moveTo(geo.rightEdgeX, geo.rightY);
-    ctx.lineTo(width, geo.rightY);
-    ctx.lineTo(width, height);
-    ctx.lineTo(geo.rightEdgeX + 38, height);
-    ctx.closePath();
-    ctx.fill();
-
-    // Lush grass top on right island
-    ctx.fillStyle = "#4c8e54";
-    ctx.fillRect(geo.rightEdgeX - 2, geo.rightY - 8, width - geo.rightEdgeX + 2, 18);
-    ctx.fillStyle = "#6ab46b";
-    ctx.fillRect(geo.rightEdgeX - 2, geo.rightY - 8, width - geo.rightEdgeX + 2, 6);
-  }
-
-  function drawScopeAndPrism(geo) {
-    // Origin Transit Scope tripod
-    ctx.strokeStyle = "#b98a3b";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(geo.scopeX - 10, geo.leftY - 6);
-    ctx.lineTo(geo.scopeX, geo.scopeY);
-    ctx.lineTo(geo.scopeX + 10, geo.leftY - 6);
+    for (let x = 0; x < width; x += 80) { ctx.moveTo(x, 0); ctx.lineTo(x, height); }
+    for (let y = 0; y < height; y += 80) { ctx.moveTo(0, y); ctx.lineTo(width, y); }
     ctx.stroke();
 
-    // Rotating scope barrel
-    const rad = (-scopeAngle * Math.PI) / 180;
     ctx.save();
-    ctx.translate(geo.scopeX, geo.scopeY);
-    ctx.rotate(rad);
-    ctx.fillStyle = "#f4d88c";
-    ctx.strokeStyle = "#5c3f14";
+    ctx.setLineDash([7, 9]);
+    ctx.strokeStyle = "rgba(244, 216, 140, 0.22)";
     ctx.lineWidth = 2;
-    ctx.fillRect(-10, -6, 30, 12);
-    ctx.strokeRect(-10, -6, 30, 12);
-    ctx.fillStyle = "#45f3ff";
-    ctx.fillRect(18, -4, 4, 8);
+    ctx.beginPath();
+    checkpoints.forEach((cp, i) => {
+      const p = toScreen(cp);
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.stroke();
     ctx.restore();
 
-    // Destination Receiving Prism Pedestal
-    ctx.fillStyle = "#8a7c66";
-    ctx.fillRect(geo.prismX - 9, geo.prismY, 18, geo.rightY - geo.prismY - 6);
+    if (trail.length > 1) {
+      ctx.strokeStyle = "rgba(69, 243, 255, 0.35)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      trail.forEach((t, i) => {
+        const p = toScreen(t);
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.stroke();
+    }
+  }
 
-    const aligned = Math.abs(scopeAngle - geo.targetAngle) <= ALIGN_TOLERANCE || bridgeBuilt;
-    const pulse = 0.7 + Math.sin(worldTime * 4) * 0.3;
+  function drawStation() {
+    const st = toScreen(phase.station);
+    const r = phase.station.r;
+    const pulse = (worldTime * 0.9) % 1;
+
     ctx.beginPath();
-    ctx.arc(geo.prismX, geo.prismY, aligned ? 18 : 13, 0, Math.PI * 2);
-    ctx.fillStyle = aligned ? `rgba(109, 245, 200, ${0.32 * pulse})` : "rgba(244, 216, 140, 0.2)";
+    ctx.arc(st.x, st.y, r * (0.65 + pulse * 0.55), 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(69, 243, 255, ${(1 - pulse) * 0.65})`;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(st.x, st.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(32, 201, 151, 0.14)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(109, 245, 200, 0.6)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#6df5c8";
+    ctx.beginPath();
+    ctx.moveTo(st.x + 3, st.y - 14);
+    ctx.lineTo(st.x - 8, st.y + 2);
+    ctx.lineTo(st.x - 1, st.y + 2);
+    ctx.lineTo(st.x - 4, st.y + 14);
+    ctx.lineTo(st.x + 9, st.y - 2);
+    ctx.lineTo(st.x + 1, st.y - 2);
+    ctx.closePath();
     ctx.fill();
 
-    ctx.beginPath();
-    ctx.moveTo(geo.prismX, geo.prismY - 12);
-    ctx.lineTo(geo.prismX + 10, geo.prismY);
-    ctx.lineTo(geo.prismX, geo.prismY + 12);
-    ctx.lineTo(geo.prismX - 10, geo.prismY);
-    ctx.closePath();
-    ctx.fillStyle = aligned ? "#6df5c8" : "#ffe17d";
-    ctx.strokeStyle = "#0e3d35";
+    ctx.font = "700 11px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#9efce0";
+    ctx.fillText("RECHARGE", st.x, st.y + r - 12);
+  }
+
+  function drawCheckpoints() {
+    checkpoints.forEach((cp) => {
+      const p = toScreen(cp);
+      const r = 24;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r + Math.sin(worldTime * 3) * 3, 0, Math.PI * 2);
+      ctx.fillStyle = cp.reached ? "rgba(32, 201, 151, 0.25)" : "rgba(244, 216, 140, 0.18)";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = cp.reached ? "#6df5c8" : "#f4d88c";
+      ctx.stroke();
+
+      ctx.font = "800 12px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = cp.reached ? "#6df5c8" : "#fff6df";
+      ctx.fillText(cp.reached ? "✓" : cp.label, p.x, p.y);
+    });
+  }
+
+  function drawPlayer() {
+    const p = toScreen(player);
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(player.angle);
+    ctx.fillStyle = "#45f3ff";
+    ctx.strokeStyle = "#082838";
     ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(16, 0);
+    ctx.lineTo(-12, 10);
+    ctx.lineTo(-7, 0);
+    ctx.lineTo(-12, -10);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
-  }
-
-  function drawLaserAndBridge(geo) {
-    if (!bridgeBuilt) {
-      // Live aiming sightline laser from transit scope
-      const rad = (-scopeAngle * Math.PI) / 180;
-      const len = width * 0.85;
-      const ex = geo.scopeX + Math.cos(rad) * len;
-      const ey = geo.scopeY + Math.sin(rad) * len;
-      const aligned = Math.abs(scopeAngle - geo.targetAngle) <= ALIGN_TOLERANCE;
-
-      ctx.save();
-      ctx.strokeStyle = aligned ? "rgba(109, 245, 200, 0.9)" : "rgba(69, 243, 255, 0.55)";
-      ctx.lineWidth = aligned ? 3.5 : 2;
-      ctx.setLineDash([12, 8]);
-      ctx.lineDashOffset = -worldTime * 45;
-      ctx.beginPath();
-      ctx.moveTo(geo.scopeX, geo.scopeY);
-      ctx.lineTo(ex, ey);
-      ctx.stroke();
-      ctx.restore();
-    } else {
-      // Constructed straight laser bridge spanning island to island
-      const bx = geo.leftEdgeX + (geo.rightEdgeX - geo.leftEdgeX) * bridgeProgress;
-      const by = geo.leftY + (geo.rightY - geo.leftY) * bridgeProgress;
-
-      ctx.save();
-      ctx.shadowColor = "#45f3ff";
-      ctx.shadowBlur = 18;
-      ctx.strokeStyle = "#45f3ff";
-      ctx.lineWidth = 10;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(geo.leftEdgeX - 8, geo.leftY - 4);
-      ctx.lineTo(bx + 8, by - 4);
-      ctx.stroke();
-
-      ctx.strokeStyle = "#eaffff";
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.moveTo(geo.leftEdgeX - 8, geo.leftY - 4);
-      ctx.lineTo(bx + 8, by - 4);
-      ctx.stroke();
-      ctx.restore();
-
-      // Subtle guide rail along laser bridge
-      ctx.strokeStyle = "rgba(109, 245, 200, 0.45)";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(geo.scopeX, geo.scopeY);
-      ctx.lineTo(geo.prismX, geo.prismY);
-      ctx.stroke();
-    }
-  }
-
-  function drawPlayer(geo) {
-    let px = geo.leftEdgeX - 66;
-    let py = geo.leftY - 8;
-    if (crossing || phaseComplete) {
-      const startX = geo.leftEdgeX - 66;
-      const endX = geo.rightEdgeX + 66;
-      if (playerProgress < 0.14) {
-        const t = playerProgress / 0.14;
-        px = startX + (geo.leftEdgeX - startX) * t;
-        py = geo.leftY - 8;
-      } else if (playerProgress < 0.86) {
-        const t = (playerProgress - 0.14) / 0.72;
-        px = geo.leftEdgeX + (geo.rightEdgeX - geo.leftEdgeX) * t;
-        py = geo.leftY + (geo.rightY - geo.leftY) * t - 8;
-      } else {
-        const t = (playerProgress - 0.86) / 0.14;
-        px = geo.rightEdgeX + (endX - geo.rightEdgeX) * t;
-        py = geo.rightY - 8;
-      }
-    }
-
-    const bob = crossing && !phaseComplete ? Math.abs(Math.sin(worldTime * 14)) * 5 : 0;
-
-    // Explorer figure
-    ctx.save();
-    ctx.translate(px, py - bob);
-    // Cloak/body
-    ctx.fillStyle = "#d14234";
-    ctx.beginPath();
-    ctx.roundRect(-8, -24, 16, 22, 6);
-    ctx.fill();
-    // Head
-    ctx.fillStyle = "#f9e3c2";
-    ctx.beginPath();
-    ctx.arc(0, -31, 7.5, 0, Math.PI * 2);
-    ctx.fill();
-    // Explorer helmet
-    ctx.fillStyle = "#f4d88c";
-    ctx.beginPath();
-    ctx.arc(0, -33, 8, Math.PI, 0);
-    ctx.fill();
     ctx.restore();
   }
 
@@ -536,57 +505,12 @@
   function loop(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
-    worldTime += dt;
-
-    if (!phaseComplete) {
-      elapsedTime += dt;
-      hudTimeEl.textContent = formatTime(elapsedTime);
-    }
-
-    if (bridgeBuilt && bridgeProgress < 1) {
-      bridgeProgress = Math.min(1, bridgeProgress + dt * 1.8);
-      if (bridgeProgress >= 1) syncUI();
-    }
-
-    if (crossing && !phaseComplete) {
-      playerProgress = Math.min(1, playerProgress + dt * 0.48);
-      if (playerProgress >= 1) {
-        phaseComplete = true;
-        crossing = false;
-        const geo = getGeometry();
-        spawnBurst(geo.rightEdgeX + 66, geo.rightY - 24, "#6df5c8");
-        playVictoryChime();
-        const isLast = currentPhaseIndex === PHASES.length - 1;
-        overlayKickerEl.textContent = isLast
-          ? "ALL CHASMS CROSSED"
-          : `PHASE ${currentPhaseIndex + 1} COMPLETE`;
-        overlayTitleEl.textContent = isLast ? "Master Engineer!" : "Chasm Crossed!";
-        overlayTimeEl.textContent = formatTime(elapsedTime);
-        overlaySpanEl.textContent = PHASES[currentPhaseIndex].spanLabel;
-        btnNextPhase.textContent = isLast ? "Play Again" : "Next Phase";
-        setTimeout(() => overlayEl.classList.remove("hidden"), 450);
-      }
-    }
-
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vx *= 0.95;
-      p.vy *= 0.95;
-      p.life -= dt * 0.9;
-      if (p.life <= 0) particles.splice(i, 1);
-    }
-
-    const geo = getGeometry();
-    drawSkyAndChasm();
-    drawMist();
-    drawLaserAndBridge(geo);
-    drawIslands(geo);
-    drawScopeAndPrism(geo);
-    drawPlayer(geo);
+    update(dt);
+    drawMap();
+    drawStation();
+    drawCheckpoints();
+    drawPlayer();
     drawParticles();
-
     requestAnimationFrame(loop);
   }
 

@@ -3,30 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Azimuth — Laser Bridge Transit Game</title>
+  <title>Azimuth — Dual Battery Navigation Map</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="game-root">
-    <canvas id="scene-canvas"></canvas>
+    <canvas id="map-canvas"></canvas>
 
-    <!-- Subtle vignette -->
     <div class="vignette" aria-hidden="true"></div>
 
-    <!-- Top-Left Phase & Status HUD -->
+    <!-- Top-Left Phase & Checkpoint HUD -->
     <header class="hud-top-left">
       <div class="brand-badge">
-        <span class="phase-label" id="phase-label">PHASE 1 OF 5</span>
-        <h1 class="phase-name" id="phase-name">Ironwood Chasm</h1>
+        <span class="phase-label" id="phase-label">PHASE 1 OF 4</span>
+        <h1 class="phase-name" id="phase-name">Sector Meridian</h1>
       </div>
       <div class="stats-row">
         <div class="stat-pill">
-          <span class="stat-key">STATUS</span>
-          <span class="stat-val" id="hud-status">AIM SCOPE</span>
+          <span class="stat-key">CHECKPOINTS</span>
+          <span class="stat-val" id="hud-checkpoints">0 / 3</span>
         </div>
         <div class="stat-pill">
-          <span class="stat-key">TARGET</span>
-          <span class="stat-val target-val" id="hud-target">0.0°</span>
+          <span class="stat-key">TOTAL PWR</span>
+          <span class="stat-val pwr-val" id="hud-total-pwr">100%</span>
         </div>
         <div class="stat-pill">
           <span class="stat-key">TIME</span>
@@ -35,80 +34,78 @@
       </div>
     </header>
 
-    <!-- Top-Right Action Controls -->
+    <!-- Top-Right Dual Battery System & Actions -->
     <div class="hud-top-right">
+      <div class="battery-panel" aria-label="Dual Battery System">
+        <button class="bat-slot active" id="bat-btn-a" title="Switch to Battery A (Q)">
+          <div class="bat-header">
+            <span class="bat-name">BAT A</span>
+            <span class="bat-pct" id="bat-a-pct">100%</span>
+          </div>
+          <div class="bat-bar-bg">
+            <div class="bat-bar-fill" id="bat-a-fill" style="width: 100%"></div>
+          </div>
+        </button>
+
+        <button class="bat-slot" id="bat-btn-b" title="Switch to Battery B (Q)">
+          <div class="bat-header">
+            <span class="bat-name">BAT B</span>
+            <span class="bat-pct" id="bat-b-pct">100%</span>
+          </div>
+          <div class="bat-bar-bg">
+            <div class="bat-bar-fill reserve" id="bat-b-fill" style="width: 100%"></div>
+          </div>
+        </button>
+      </div>
+
       <button id="btn-sound" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
           <path id="sound-wave-1" d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
           <path id="sound-wave-2" d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
         </svg>
       </button>
-      <button id="btn-restart" class="icon-btn" title="Restart Phase" aria-label="Restart Phase">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <button id="btn-restart" class="icon-btn" title="Restart Phase (R)" aria-label="Restart Phase">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="23 4 23 10 17 10"></polyline>
           <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
         </svg>
       </button>
     </div>
 
-    <!-- Bottom-Center: Transit Scope & Bridge Construction Controls -->
-    <section class="scope-panel" aria-label="Transit Scope Controls">
-      <div class="panel-header">
-        <span class="panel-title">TRANSIT SCOPE</span>
-        <span class="scope-angle-readout" id="scope-angle">0.0°</span>
-        <span class="panel-diff" id="scope-diff">Δ 0.0°</span>
-      </div>
+    <!-- Bottom-Left: Four Directional Controls -->
+    <div class="controls-pad" aria-label="Directional Controls">
+      <button class="dir-btn dir-up" data-dir="up" aria-label="Move North">▲</button>
+      <button class="dir-btn dir-left" data-dir="left" aria-label="Move West">◄</button>
+      <div class="dir-center" aria-hidden="true"><span></span></div>
+      <button class="dir-btn dir-right" data-dir="right" aria-label="Move East">►</button>
+      <button class="dir-btn dir-down" data-dir="down" aria-label="Move South">▼</button>
+    </div>
 
-      <div class="slider-row">
-        <input
-          type="range"
-          id="scope-slider"
-          min="-28"
-          max="28"
-          step="0.5"
-          value="0"
-          aria-label="Transit Scope Elevation Angle"
-        />
-      </div>
-
-      <div class="controls-row">
-        <div class="angle-buttons">
-          <button class="angle-btn" id="btn-down-5" title="Tilt Down 5°">−5°</button>
-          <button class="angle-btn" id="btn-down-05" title="Tilt Down 0.5°">−0.5°</button>
-          <button class="angle-btn" id="btn-up-05" title="Tilt Up 0.5°">+0.5°</button>
-          <button class="angle-btn" id="btn-up-5" title="Tilt Up 5°">+5°</button>
-        </div>
-        <button class="action-btn" id="btn-action" disabled>Align Scope</button>
-      </div>
-    </section>
+    <!-- Bottom-Right: Charging Indicator & Switch Battery -->
+    <div class="status-dock">
+      <div class="charge-badge" id="charge-badge">STANDBY</div>
+      <button class="switch-btn" id="btn-switch-bat">Switch Battery (Q)</button>
+    </div>
 
     <!-- Brief Hint -->
     <div id="controls-hint" class="controls-hint">
-      Aim the <strong>transit scope</strong> (slider or <strong>↑ / ↓</strong>) at the receiving prism to build a straight <strong>laser bridge</strong>
+      Move with <strong>Arrow Keys / WASD</strong> · Visit all <strong>3 checkpoints</strong> · Recharge at the glowing <strong>station</strong>
     </div>
 
-    <!-- Phase Complete Overlay -->
+    <!-- Phase Complete / Failed Overlay -->
     <div id="phase-overlay" class="overlay hidden" role="dialog" aria-modal="true">
       <div class="overlay-card">
-        <div class="overlay-crest">
-          <svg viewBox="0 0 64 64" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.5">
-            <circle cx="32" cy="32" r="26" />
-            <line x1="12" y1="32" x2="52" y2="32" stroke-width="4" />
-            <circle cx="14" cy="32" r="4" fill="currentColor" />
-            <circle cx="50" cy="32" r="4" fill="currentColor" />
-          </svg>
-        </div>
         <p class="overlay-kicker" id="overlay-kicker">PHASE COMPLETE</p>
-        <h2 class="overlay-title" id="overlay-title">Chasm Crossed!</h2>
+        <h2 class="overlay-title" id="overlay-title">All Checkpoints Reached!</h2>
         <div class="overlay-stats">
           <div class="overlay-stat">
             <span class="overlay-stat-label">Time</span>
-            <span class="overlay-stat-value" id="overlay-time">00:11</span>
+            <span class="overlay-stat-value" id="overlay-time">00:18</span>
           </div>
           <div class="overlay-stat">
-            <span class="overlay-stat-label">Bridge Span</span>
-            <span class="overlay-stat-value" id="overlay-span">420 m</span>
+            <span class="overlay-stat-label">Battery Left</span>
+            <span class="overlay-stat-value" id="overlay-battery">64%</span>
           </div>
         </div>
         <button id="btn-next-phase" class="primary-btn">Next Phase</button>
