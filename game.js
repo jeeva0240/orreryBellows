@@ -6,16 +6,18 @@
 
   const phaseLabelEl = document.getElementById("phase-label");
   const phaseNameEl = document.getElementById("phase-name");
-  const hudProgressEl = document.getElementById("hud-progress");
+  const hudLockedEl = document.getElementById("hud-locked");
   const hudBearingEl = document.getElementById("hud-bearing");
   const hudTimeEl = document.getElementById("hud-time");
-  const azimuthDiffEl = document.getElementById("azimuth-diff");
+  const panelStatusEl = document.getElementById("panel-status");
   const azimuthSlider = document.getElementById("azimuth-slider");
   const btnCcw15 = document.getElementById("btn-ccw-15");
-  const btnCcw1 = document.getElementById("btn-ccw-1");
-  const btnCw1 = document.getElementById("btn-cw-1");
+  const btnCcw2 = document.getElementById("btn-ccw-2");
+  const btnCw2 = document.getElementById("btn-cw-2");
   const btnCw15 = document.getElementById("btn-cw-15");
-  const btnAction = document.getElementById("btn-action");
+  const btnLock = document.getElementById("btn-lock");
+  const tabBtns = [document.getElementById("tab-0"), document.getElementById("tab-1")];
+  const tabStates = [document.getElementById("tab-state-0"), document.getElementById("tab-state-1")];
   const compassBezelEl = document.getElementById("compass-bezel");
   const compassNeedleEl = document.getElementById("compass-needle");
   const compassTargetMarkerEl = document.getElementById("compass-target-marker");
@@ -27,74 +29,78 @@
   const overlayKickerEl = document.getElementById("overlay-kicker");
   const overlayTitleEl = document.getElementById("overlay-title");
   const overlayTimeEl = document.getElementById("overlay-time");
-  const overlayBridgesEl = document.getElementById("overlay-bridges");
+  const overlayLockedEl = document.getElementById("overlay-locked");
   const btnNextPhase = document.getElementById("btn-next-phase");
   const btnRestart = document.getElementById("btn-restart");
   const btnSound = document.getElementById("btn-sound");
   const soundWave1 = document.getElementById("sound-wave-1");
   const soundWave2 = document.getElementById("sound-wave-2");
 
-  // Build compass degree ticks
+  // Compass degree ticks
   for (let deg = 0; deg < 360; deg += 5) {
     const isMajor = deg % 30 === 0;
     const isCardinal = deg % 90 === 0;
     const rad = ((deg - 90) * Math.PI) / 180;
-    const rOuter = 83;
-    const rInner = isCardinal ? 70 : isMajor ? 74 : 78;
     const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-    line.setAttribute("x1", (100 + Math.cos(rad) * rInner).toFixed(2));
-    line.setAttribute("y1", (100 + Math.sin(rad) * rInner).toFixed(2));
-    line.setAttribute("x2", (100 + Math.cos(rad) * rOuter).toFixed(2));
-    line.setAttribute("y2", (100 + Math.sin(rad) * rOuter).toFixed(2));
+    line.setAttribute("x1", (100 + Math.cos(rad) * (isCardinal ? 70 : isMajor ? 74 : 78)).toFixed(2));
+    line.setAttribute("y1", (100 + Math.sin(rad) * (isCardinal ? 70 : isMajor ? 74 : 78)).toFixed(2));
+    line.setAttribute("x2", (100 + Math.cos(rad) * 83).toFixed(2));
+    line.setAttribute("y2", (100 + Math.sin(rad) * 83).toFixed(2));
     line.setAttribute("stroke", isCardinal ? "#b83226" : "#4a3619");
     line.setAttribute("stroke-width", isMajor ? "2" : "1");
     line.setAttribute("opacity", isMajor ? "0.9" : "0.45");
     compassTicksEl.appendChild(line);
   }
 
-  // 4 Phases: multiple floating islands across a blue ocean.
-  // Island 0 is visible; subsequent islands are hidden in mist until discovered via azimuth bridge!
+  // 4 Phases with 2 continuously moving targets and moving obstacles
   const PHASES = [
     {
-      name: "Misty Archipelago",
-      islands: [
-        { name: "Origin Haven", x: 0.16, y: 0.56, r: 54, seed: 1.1 },
-        { name: "Coral Watch", x: 0.44, y: 0.28, r: 50, seed: 2.3 },
-        { name: "Emerald Isle", x: 0.72, y: 0.56, r: 52, seed: 3.7 },
-        { name: "Hidden Sanctum", x: 0.84, y: 0.26, r: 56, seed: 4.9, isFinal: true },
+      name: "Drifting Signals",
+      targets: [
+        { label: "A", radiusRatio: 0.34, angle: 30, speed: 16, locked: false },
+        { label: "B", radiusRatio: 0.34, angle: 210, speed: -14, locked: false },
+      ],
+      obstacles: [
+        { radiusRatio: 0.21, angle: 120, speed: 32, size: 22 },
       ],
     },
     {
-      name: "Veiled Atolls",
-      islands: [
-        { name: "West Quay", x: 0.14, y: 0.34, r: 52, seed: 5.2 },
-        { name: "Lantern Cay", x: 0.38, y: 0.64, r: 48, seed: 6.4 },
-        { name: "Driftwood Holm", x: 0.64, y: 0.3, r: 50, seed: 7.8 },
-        { name: "Hidden Spire", x: 0.86, y: 0.58, r: 56, seed: 8.6, isFinal: true },
+      name: "Crossfire Buoys",
+      targets: [
+        { label: "A", radiusRatio: 0.35, angle: 0, speed: 22, locked: false },
+        { label: "B", radiusRatio: 0.31, angle: 180, speed: -20, locked: false },
+      ],
+      obstacles: [
+        { radiusRatio: 0.21, angle: 80, speed: 42, size: 22 },
+        { radiusRatio: 0.21, angle: 260, speed: 42, size: 22 },
       ],
     },
     {
-      name: "Sapphire Chain",
-      islands: [
-        { name: "South Anchorage", x: 0.18, y: 0.66, r: 52, seed: 9.1 },
-        { name: "Mist Reef", x: 0.36, y: 0.26, r: 48, seed: 10.5 },
-        { name: "Gale Atoll", x: 0.62, y: 0.62, r: 50, seed: 11.2 },
-        { name: "Hidden Crown", x: 0.82, y: 0.28, r: 56, seed: 12.9, isFinal: true },
+      name: "Storm Ring",
+      targets: [
+        { label: "A", radiusRatio: 0.36, angle: 45, speed: -25, locked: false },
+        { label: "B", radiusRatio: 0.36, angle: 240, speed: 23, locked: false },
+      ],
+      obstacles: [
+        { radiusRatio: 0.2, angle: 0, speed: -48, size: 24 },
+        { radiusRatio: 0.24, angle: 180, speed: 52, size: 20 },
       ],
     },
     {
-      name: "Horizon Vault",
-      islands: [
-        { name: "Beacon Point", x: 0.14, y: 0.52, r: 52, seed: 13.4 },
-        { name: "Cloud Key", x: 0.35, y: 0.24, r: 46, seed: 14.8 },
-        { name: "Tempest Shoal", x: 0.56, y: 0.66, r: 48, seed: 15.1 },
-        { name: "Dawn Isle", x: 0.72, y: 0.26, r: 46, seed: 16.3 },
-        { name: "Hidden Citadel", x: 0.88, y: 0.54, r: 56, seed: 17.7, isFinal: true },
+      name: "Tempest Lock",
+      targets: [
+        { label: "A", radiusRatio: 0.36, angle: 110, speed: 28, locked: false },
+        { label: "B", radiusRatio: 0.32, angle: 300, speed: -30, locked: false },
+      ],
+      obstacles: [
+        { radiusRatio: 0.19, angle: 0, speed: 58, size: 22 },
+        { radiusRatio: 0.19, angle: 120, speed: 58, size: 22 },
+        { radiusRatio: 0.25, angle: 240, speed: -50, size: 22 },
       ],
     },
   ];
 
-  const ALIGN_TOLERANCE = 4; // degrees
+  const LOCK_TOLERANCE = 9; // degrees
 
   // Audio
   let soundEnabled = true;
@@ -106,7 +112,7 @@
     }
     if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
   }
-  function playTone(freqs, dur = 0.35) {
+  function playTone(freqs, dur = 0.28) {
     if (!soundEnabled) return;
     ensureAudio();
     if (!audioCtx) return;
@@ -128,18 +134,15 @@
 
   // State
   let currentPhaseIndex = 0;
-  let islands = [];
-  let currentIslandIndex = 0;
-  let bridges = []; // { from, to, progress }
+  let targets = [];
+  let obstacles = [];
+  let activeIndex = 0;
   let azimuth = 0;
-  let crossing = false;
-  let crossingProgress = 0;
   let phaseComplete = false;
   let elapsedTime = 0;
   let worldTime = 0;
   let hasInteracted = false;
   let particles = [];
-  let ambientWaves = [];
 
   let width = 1280;
   let height = 720;
@@ -154,63 +157,54 @@
   window.addEventListener("resize", resize);
   resize();
 
-  for (let i = 0; i < 46; i++) {
-    ambientWaves.push({
-      rx: Math.random(),
-      ry: Math.random(),
-      len: 28 + Math.random() * 44,
-      phase: Math.random() * Math.PI * 2,
-      speed: 0.6 + Math.random() * 0.85,
-    });
+  function normDeg(d) { return ((d % 360) + 360) % 360; }
+  function shortestDiff(a, b) { return Math.abs(((b - a + 540) % 360) - 180); }
+  function degToCardinal(d) {
+    return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(d / 45) % 8];
   }
-
-  function islandPos(isl) {
-    const bobX = Math.sin(worldTime * 0.65 + isl.seed) * 6;
-    const bobY = Math.cos(worldTime * 0.85 + isl.seed * 1.2) * 5;
-    return { x: isl.x * width + bobX, y: isl.y * height + bobY };
-  }
-
-  function normalizeDeg(d) {
-    return ((Math.round(d) % 360) + 360) % 360;
-  }
-
-  function shortestDiff(a, b) {
-    return Math.abs(((b - a + 540) % 360) - 180);
-  }
-
-  function degToCardinal(deg) {
-    const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-    return dirs[Math.round(deg / 45) % 8];
-  }
-
   function formatTime(sec) {
     const m = Math.floor(sec / 60);
     const s = Math.floor(sec % 60);
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }
 
-  function targetBearingDeg() {
-    const from = islands[currentIslandIndex];
-    const to = islands[currentIslandIndex + 1];
-    if (!from || !to) return 0;
-    const p1 = islandPos(from);
-    const p2 = islandPos(to);
-    const rad = Math.atan2(p2.x - p1.x, -(p2.y - p1.y));
-    return ((rad * 180) / Math.PI + 360) % 360;
+  function center() { return { x: width * 0.5, y: height * 0.44 }; }
+  function baseScale() { return Math.min(width, height * 1.15); }
+
+  function polarPos(deg, radiusRatio) {
+    const c = center();
+    const r = radiusRatio * baseScale();
+    const rad = ((deg - 90) * Math.PI) / 180;
+    return { x: c.x + Math.cos(rad) * r, y: c.y + Math.sin(rad) * r };
+  }
+
+  function isBeamBlocked(targetRadiusRatio) {
+    const c = center();
+    const rad = ((azimuth - 90) * Math.PI) / 180;
+    const dx = Math.cos(rad);
+    const dy = Math.sin(rad);
+    const maxLen = targetRadiusRatio * baseScale();
+
+    for (const obs of obstacles) {
+      if (obs.radiusRatio >= targetRadiusRatio) continue;
+      const op = polarPos(obs.angle, obs.radiusRatio);
+      const vx = op.x - c.x;
+      const vy = op.y - c.y;
+      const proj = vx * dx + vy * dy;
+      if (proj <= 0 || proj >= maxLen) continue;
+      const perp = Math.abs(vx * -dy + vy * dx);
+      if (perp <= obs.size + 4) return true;
+    }
+    return false;
   }
 
   function loadPhase(index) {
     currentPhaseIndex = index % PHASES.length;
     const def = PHASES[currentPhaseIndex];
-    islands = def.islands.map((item, i) => ({
-      ...item,
-      revealed: i === 0,
-    }));
-    currentIslandIndex = 0;
-    bridges = [];
+    targets = def.targets.map((t) => ({ ...t }));
+    obstacles = def.obstacles.map((o) => ({ ...o }));
+    activeIndex = 0;
     azimuth = 0;
-    crossing = false;
-    crossingProgress = 0;
     phaseComplete = false;
     elapsedTime = 0;
     particles = [];
@@ -218,121 +212,81 @@
     phaseLabelEl.textContent = `PHASE ${currentPhaseIndex + 1} OF ${PHASES.length}`;
     phaseNameEl.textContent = def.name;
     overlayEl.classList.add("hidden");
-    syncUI();
   }
 
   function setAzimuth(deg) {
-    if (phaseComplete || crossing) return;
+    if (phaseComplete) return;
     if (!hasInteracted) {
       hasInteracted = true;
       controlsHintEl.classList.add("hidden");
     }
-    azimuth = normalizeDeg(deg);
-    syncUI();
+    azimuth = Math.round(normDeg(deg));
+    azimuthSlider.value = String(azimuth);
   }
 
   function spawnBurst(x, y, color) {
-    for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < 30; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 60 + Math.random() * 160;
-      particles.push({
-        x, y,
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd,
-        size: 2.5 + Math.random() * 4,
-        life: 1,
-        color,
-      });
+      const spd = 60 + Math.random() * 150;
+      particles.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, size: 2.5 + Math.random() * 4, life: 1, color });
     }
   }
 
-  function activeBridge() {
-    return bridges.find(
-      (b) => b.from === currentIslandIndex && b.to === currentIslandIndex + 1
-    );
-  }
-
-  function triggerAction() {
-    if (phaseComplete) {
-      loadPhase(currentPhaseIndex + 1);
+  function tryLock() {
+    if (phaseComplete) { loadPhase(currentPhaseIndex + 1); return; }
+    const t = targets[activeIndex];
+    if (!t || t.locked) return;
+    const diff = shortestDiff(azimuth, t.angle);
+    const blocked = isBeamBlocked(t.radiusRatio);
+    if (blocked) {
+      playTone([180, 130], 0.2);
       return;
     }
-    const bridge = activeBridge();
-    if (!bridge) {
-      const bearing = targetBearingDeg();
-      if (shortestDiff(azimuth, bearing) <= ALIGN_TOLERANCE) {
-        bridges.push({
-          from: currentIslandIndex,
-          to: currentIslandIndex + 1,
-          progress: 0,
-        });
-        playTone([440, 554.37, 659.25], 0.3);
-        syncUI();
+    if (diff <= LOCK_TOLERANCE) {
+      t.locked = true;
+      const p = polarPos(t.angle, t.radiusRatio);
+      spawnBurst(p.x, p.y, "#6df5c8");
+      const lockedCount = targets.filter((x) => x.locked).length;
+      if (lockedCount === targets.length) {
+        phaseComplete = true;
+        playTone([523.25, 659.25, 783.99, 1046.5], 0.5);
+        const isLast = currentPhaseIndex === PHASES.length - 1;
+        overlayKickerEl.textContent = isLast ? "ALL PHASES COMPLETE" : `PHASE ${currentPhaseIndex + 1} COMPLETE`;
+        overlayTitleEl.textContent = isLast ? "Master Tracker!" : "Both Targets Locked!";
+        overlayTimeEl.textContent = formatTime(elapsedTime);
+        overlayLockedEl.textContent = "2 / 2";
+        btnNextPhase.textContent = isLast ? "Play Again" : "Next Phase";
+        setTimeout(() => overlayEl.classList.remove("hidden"), 400);
+      } else {
+        playTone([523.25, 659.25], 0.25);
+        const nextIdx = targets.findIndex((x) => !x.locked);
+        if (nextIdx !== -1) activeIndex = nextIdx;
       }
-    } else if (bridge.progress >= 1 && !crossing) {
-      crossing = true;
-      crossingProgress = 0;
-      syncUI();
-    }
-  }
-
-  function syncUI() {
-    const discovered = islands.filter((i) => i.revealed).length;
-    const bearing = Math.round(targetBearingDeg());
-    const diff = Math.round(shortestDiff(azimuth, bearing));
-    const aligned = diff <= ALIGN_TOLERANCE;
-    const bridge = activeBridge();
-
-    hudProgressEl.textContent = `${discovered} / ${islands.length}`;
-    hudBearingEl.textContent = `${String(bearing).padStart(3, "0")}° ${degToCardinal(bearing)}`;
-    azimuthSlider.value = String(azimuth);
-    azimuthSlider.disabled = Boolean(bridge) || crossing || phaseComplete;
-
-    compassNeedleEl.setAttribute("transform", `translate(100,100) rotate(${azimuth})`);
-    compassTargetMarkerEl.setAttribute("transform", `translate(100,100) rotate(${bearing})`);
-    compassAzimuthEl.textContent = `${String(azimuth).padStart(3, "0")}° ${degToCardinal(azimuth)}`;
-    compassBezelEl.classList.toggle("aligned", aligned && !bridge);
-
-    if (bridge) {
-      azimuthDiffEl.textContent = "BRIDGE BUILT";
-      azimuthDiffEl.classList.add("aligned");
-      btnAction.disabled = bridge.progress < 1 || crossing;
-      btnAction.classList.remove("ready");
-      btnAction.classList.add("cross");
-      btnAction.textContent = crossing ? "Crossing…" : "Cross Bridge →";
-    } else {
-      azimuthDiffEl.textContent = aligned ? "ALIGNED" : `Δ ${diff}°`;
-      azimuthDiffEl.classList.toggle("aligned", aligned);
-      btnAction.disabled = !aligned;
-      btnAction.classList.toggle("ready", aligned);
-      btnAction.classList.remove("cross");
-      btnAction.textContent = aligned ? "Build Bridge" : "Align Azimuth";
     }
   }
 
   // Events
   azimuthSlider.addEventListener("input", () => { ensureAudio(); setAzimuth(Number(azimuthSlider.value)); });
   btnCcw15.addEventListener("click", () => { ensureAudio(); setAzimuth(azimuth - 15); });
-  btnCcw1.addEventListener("click", () => { ensureAudio(); setAzimuth(azimuth - 1); });
-  btnCw1.addEventListener("click", () => { ensureAudio(); setAzimuth(azimuth + 1); });
+  btnCcw2.addEventListener("click", () => { ensureAudio(); setAzimuth(azimuth - 2); });
+  btnCw2.addEventListener("click", () => { ensureAudio(); setAzimuth(azimuth + 2); });
   btnCw15.addEventListener("click", () => { ensureAudio(); setAzimuth(azimuth + 15); });
-  btnAction.addEventListener("click", () => { ensureAudio(); triggerAction(); });
+  btnLock.addEventListener("click", () => { ensureAudio(); tryLock(); });
+
+  tabBtns.forEach((btn, i) => {
+    btn.addEventListener("click", () => { activeIndex = i; });
+  });
 
   window.addEventListener("keydown", (e) => {
-    if (e.code === "ArrowLeft" || e.code === "KeyA") {
-      e.preventDefault(); ensureAudio(); setAzimuth(azimuth - (e.shiftKey ? 15 : 3));
-    } else if (e.code === "ArrowRight" || e.code === "KeyD") {
-      e.preventDefault(); ensureAudio(); setAzimuth(azimuth + (e.shiftKey ? 15 : 3));
-    } else if (e.code === "Space" || e.code === "Enter") {
-      e.preventDefault(); ensureAudio(); triggerAction();
-    } else if (e.code === "KeyR" && !phaseComplete) {
-      loadPhase(currentPhaseIndex);
-    }
+    if (e.code === "ArrowLeft" || e.code === "KeyA") { e.preventDefault(); ensureAudio(); setAzimuth(azimuth - (e.shiftKey ? 15 : 4)); }
+    else if (e.code === "ArrowRight" || e.code === "KeyD") { e.preventDefault(); ensureAudio(); setAzimuth(azimuth + (e.shiftKey ? 15 : 4)); }
+    else if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); ensureAudio(); tryLock(); }
+    else if (e.code === "Tab") { e.preventDefault(); activeIndex = (activeIndex + 1) % targets.length; }
+    else if (e.code === "KeyR" && !phaseComplete) loadPhase(currentPhaseIndex);
   });
 
   btnRestart.addEventListener("click", () => loadPhase(currentPhaseIndex));
   btnNextPhase.addEventListener("click", () => loadPhase(currentPhaseIndex + 1));
-
   btnSound.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
     btnSound.classList.toggle("muted", !soundEnabled);
@@ -340,182 +294,175 @@
     soundWave2.style.display = soundEnabled ? "block" : "none";
   });
 
-  // Drawing
-  function drawOcean() {
-    const grad = ctx.createRadialGradient(width * 0.5, height * 0.45, 80, width * 0.5, height * 0.5, Math.max(width, height) * 0.78);
-    grad.addColorStop(0, "#1c87a2");
-    grad.addColorStop(0.55, "#115e78");
-    grad.addColorStop(1, "#09354a");
-    ctx.fillStyle = grad;
+  function update(dt) {
+    worldTime += dt;
+    if (!phaseComplete) {
+      elapsedTime += dt;
+      targets.forEach((t) => {
+        if (!t.locked) t.angle = normDeg(t.angle + t.speed * dt);
+      });
+      obstacles.forEach((o) => {
+        o.angle = normDeg(o.angle + o.speed * dt);
+      });
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= 0.95; p.vy *= 0.95;
+      p.life -= dt * 1;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Sync HUD & compass every frame because targets move continuously
+    const t = targets[activeIndex];
+    const lockedCount = targets.filter((x) => x.locked).length;
+    hudLockedEl.textContent = `${lockedCount} / 2`;
+    hudTimeEl.textContent = formatTime(elapsedTime);
+    compassNeedleEl.setAttribute("transform", `translate(100,100) rotate(${azimuth})`);
+    compassAzimuthEl.textContent = `${String(azimuth).padStart(3, "0")}° ${degToCardinal(azimuth)}`;
+
+    if (t) {
+      const tDeg = Math.round(t.angle);
+      hudBearingEl.textContent = `${String(tDeg).padStart(3, "0")}°`;
+      compassTargetMarkerEl.setAttribute("transform", `translate(100,100) rotate(${tDeg})`);
+      const diff = Math.round(shortestDiff(azimuth, t.angle));
+      const blocked = isBeamBlocked(t.radiusRatio);
+      const ready = !t.locked && diff <= LOCK_TOLERANCE && !blocked;
+
+      compassBezelEl.classList.toggle("aligned", ready);
+      compassBezelEl.classList.toggle("blocked", !t.locked && blocked);
+
+      if (t.locked) {
+        panelStatusEl.textContent = "LOCKED";
+        panelStatusEl.className = "panel-status aligned";
+        btnLock.disabled = true;
+        btnLock.className = "lock-btn";
+        btnLock.textContent = "Locked";
+      } else if (blocked) {
+        panelStatusEl.textContent = "OBSTACLE";
+        panelStatusEl.className = "panel-status blocked";
+        btnLock.disabled = true;
+        btnLock.className = "lock-btn blocked";
+        btnLock.textContent = "Beam Blocked";
+      } else if (ready) {
+        panelStatusEl.textContent = "CLEAR · ALIGNED";
+        panelStatusEl.className = "panel-status aligned";
+        btnLock.disabled = false;
+        btnLock.className = "lock-btn ready";
+        btnLock.textContent = "Lock Target!";
+      } else {
+        panelStatusEl.textContent = `Δ ${diff}°`;
+        panelStatusEl.className = "panel-status";
+        btnLock.disabled = true;
+        btnLock.className = "lock-btn";
+        btnLock.textContent = "Track Target";
+      }
+    }
+
+    targets.forEach((item, i) => {
+      tabBtns[i].classList.toggle("active", i === activeIndex);
+      tabBtns[i].classList.toggle("locked", item.locked);
+      tabStates[i].textContent = item.locked ? "LOCKED" : "LIVE";
+    });
+  }
+
+  function render() {
+    const c = center();
+    const g = ctx.createRadialGradient(c.x, c.y, 40, c.x, c.y, Math.max(width, height) * 0.72);
+    g.addColorStop(0, "#156d87");
+    g.addColorStop(0.6, "#0d445c");
+    g.addColorStop(1, "#062130");
+    ctx.fillStyle = g;
     ctx.fillRect(0, 0, width, height);
 
-    ctx.strokeStyle = "rgba(218, 244, 250, 0.06)";
-    ctx.lineWidth = 1;
+    // Orbital tracks
+    ctx.strokeStyle = "rgba(218, 244, 250, 0.1)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 8]);
     ctx.beginPath();
-    for (let x = 0; x < width; x += 120) { ctx.moveTo(x, 0); ctx.lineTo(x, height); }
-    for (let y = 0; y < height; y += 120) { ctx.moveTo(0, y); ctx.lineTo(width, y); }
+    ctx.arc(c.x, c.y, 0.34 * baseScale(), 0, Math.PI * 2);
     ctx.stroke();
-
-    ctx.lineCap = "round";
-    for (const w of ambientWaves) {
-      const wx = w.rx * width + Math.sin(worldTime * w.speed + w.phase) * 18;
-      const wy = w.ry * height;
-      const alpha = 0.07 + (Math.sin(worldTime * w.speed + w.phase) + 1) * 0.05;
-      ctx.strokeStyle = `rgba(215, 248, 255, ${alpha.toFixed(3)})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(wx - w.len / 2, wy);
-      ctx.quadraticCurveTo(wx, wy - 6, wx + w.len / 2, wy);
-      ctx.stroke();
-    }
-  }
-
-  function drawAimLine() {
-    if (phaseComplete || activeBridge()) return;
-    const from = islands[currentIslandIndex];
-    const p1 = islandPos(from);
-    const rad = ((azimuth - 90) * Math.PI) / 180;
-    const len = Math.max(width, height) * 0.55;
-    const aligned = shortestDiff(azimuth, targetBearingDeg()) <= ALIGN_TOLERANCE;
-
-    ctx.save();
-    ctx.setLineDash([10, 10]);
-    ctx.lineDashOffset = -worldTime * 36;
-    ctx.strokeStyle = aligned ? "rgba(109, 245, 200, 0.85)" : "rgba(244, 216, 140, 0.45)";
-    ctx.lineWidth = aligned ? 3.5 : 2;
     ctx.beginPath();
-    ctx.moveTo(p1.x, p1.y);
-    ctx.lineTo(p1.x + Math.cos(rad) * len, p1.y + Math.sin(rad) * len);
+    ctx.arc(c.x, c.y, 0.21 * baseScale(), 0, Math.PI * 2);
     ctx.stroke();
-    ctx.restore();
-  }
+    ctx.setLineDash([]);
 
-  function drawBridges() {
-    bridges.forEach((b) => {
-      const p1 = islandPos(islands[b.from]);
-      const p2 = islandPos(islands[b.to]);
-      const bx = p1.x + (p2.x - p1.x) * b.progress;
-      const by = p1.y + (p2.y - p1.y) * b.progress;
-
+    // Player tracking beam
+    const active = targets[activeIndex];
+    if (active) {
+      const blocked = !active.locked && isBeamBlocked(active.radiusRatio);
+      const aligned = !active.locked && shortestDiff(azimuth, active.angle) <= LOCK_TOLERANCE;
+      const rad = ((azimuth - 90) * Math.PI) / 180;
+      const len = active.radiusRatio * baseScale() + 18;
       ctx.save();
-      ctx.shadowColor = "#45f3ff";
-      ctx.shadowBlur = 14;
-      ctx.strokeStyle = "#45f3ff";
-      ctx.lineWidth = 9;
-      ctx.lineCap = "round";
+      ctx.strokeStyle = blocked
+        ? "rgba(255, 92, 92, 0.75)"
+        : aligned
+        ? "rgba(109, 245, 200, 0.9)"
+        : "rgba(244, 216, 140, 0.55)";
+      ctx.lineWidth = aligned ? 4 : 2.5;
       ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(bx, by);
-      ctx.stroke();
-
-      ctx.strokeStyle = "#eaffff";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(bx, by);
+      ctx.moveTo(c.x, c.y);
+      ctx.lineTo(c.x + Math.cos(rad) * len, c.y + Math.sin(rad) * len);
       ctx.stroke();
       ctx.restore();
-    });
-  }
-
-  function drawIslands() {
-    islands.forEach((isl, i) => {
-      const pos = islandPos(isl);
-      const r = isl.r;
-      const isNext = i === currentIslandIndex + 1;
-
-      if (!isl.revealed) {
-        // Hidden island veiled in soft ocean mist
-        const pulse = Math.sin(worldTime * 2 + isl.seed) * 4;
-        const g = ctx.createRadialGradient(pos.x, pos.y, r * 0.2, pos.x, pos.y, r + 26 + pulse);
-        g.addColorStop(0, "rgba(210, 238, 248, 0.42)");
-        g.addColorStop(0.6, "rgba(180, 224, 240, 0.2)");
-        g.addColorStop(1, "rgba(180, 224, 240, 0)");
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(pos.x, pos.y, r + 26 + pulse, 0, Math.PI * 2);
-        ctx.fill();
-
-        if (isNext) {
-          ctx.beginPath();
-          ctx.arc(pos.x, pos.y, r * 0.72 + pulse * 0.5, 0, Math.PI * 2);
-          ctx.setLineDash([6, 6]);
-          ctx.strokeStyle = "rgba(109, 245, 200, 0.55)";
-          ctx.lineWidth = 2;
-          ctx.stroke();
-          ctx.setLineDash([]);
-
-          ctx.font = "700 13px 'Segoe UI', sans-serif";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillStyle = "rgba(235, 252, 255, 0.8)";
-          ctx.fillText(isl.isFinal ? "HIDDEN ?" : "?", pos.x, pos.y);
-        }
-        return;
-      }
-
-      // Revealed floating island
-      const pulse = Math.sin(worldTime * 2.1 + isl.seed) * 4;
-      ctx.beginPath();
-      ctx.arc(pos.x, pos.y, r + 14 + pulse, 0, Math.PI * 2);
-      ctx.fillStyle = isl.isFinal ? "rgba(255, 225, 125, 0.22)" : "rgba(77, 206, 212, 0.2)";
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(pos.x + 6, pos.y + 8, r, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(4, 24, 34, 0.34)";
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = "#e8d2a2";
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(pos.x - 1, pos.y - 1, r * 0.78, 0, Math.PI * 2);
-      ctx.fillStyle = isl.isFinal ? "#3ea37e" : "#4d8f52";
-      ctx.fill();
-
-      for (let k = 0; k < 5; k++) {
-        const a = isl.seed + k * 1.25;
-        ctx.beginPath();
-        ctx.arc(pos.x + Math.cos(a) * r * 0.35, pos.y + Math.sin(a) * r * 0.35, r * 0.22, 0, Math.PI * 2);
-        ctx.fillStyle = k % 2 === 0 ? "#3c7c44" : "#65ad61";
-        ctx.fill();
-      }
-
-      ctx.font = "700 11px 'Segoe UI', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#fff8e8";
-      ctx.fillText(isl.name, pos.x, pos.y + r + 18);
-    });
-  }
-
-  function drawExplorer() {
-    let pos = islandPos(islands[currentIslandIndex]);
-    if (crossing) {
-      const p1 = islandPos(islands[currentIslandIndex]);
-      const p2 = islandPos(islands[currentIslandIndex + 1]);
-      pos = {
-        x: p1.x + (p2.x - p1.x) * crossingProgress,
-        y: p1.y + (p2.y - p1.y) * crossingProgress,
-      };
     }
 
-    const bob = crossing ? Math.abs(Math.sin(worldTime * 16)) * 4 : Math.sin(worldTime * 3) * 1.5;
-    ctx.save();
-    ctx.translate(pos.x, pos.y - bob);
-    ctx.fillStyle = "#d14234";
+    // Floating central platform
+    const platR = 46;
     ctx.beginPath();
-    ctx.arc(0, 0, 11, 0, Math.PI * 2);
+    ctx.arc(c.x, c.y + 8, platR, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(3, 18, 28, 0.45)";
     ctx.fill();
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = "#ffe17d";
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, platR, 0, Math.PI * 2);
+    ctx.fillStyle = "#2b4d5e";
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#f4d88c";
     ctx.stroke();
-    ctx.restore();
-  }
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 12, 0, Math.PI * 2);
+    ctx.fillStyle = "#45f3ff";
+    ctx.fill();
 
-  function drawParticles() {
+    // Moving obstacles (storm buoys)
+    obstacles.forEach((o) => {
+      const p = polarPos(o.angle, o.radiusRatio);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, o.size, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255, 92, 92, 0.25)";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#ff5c5c";
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+      ctx.fillStyle = "#ff9c9c";
+      ctx.fill();
+    });
+
+    // Moving targets
+    targets.forEach((t, i) => {
+      const p = polarPos(t.angle, t.radiusRatio);
+      const isAct = i === activeIndex;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, isAct ? 26 : 21, 0, Math.PI * 2);
+      ctx.fillStyle = t.locked ? "rgba(32, 201, 151, 0.35)" : isAct ? "rgba(244, 216, 140, 0.28)" : "rgba(255,255,255,0.12)";
+      ctx.fill();
+      ctx.lineWidth = isAct || t.locked ? 3.5 : 2;
+      ctx.strokeStyle = t.locked ? "#6df5c8" : isAct ? "#ffe17d" : "#cbd5e1";
+      ctx.stroke();
+
+      ctx.font = "800 13px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(t.locked ? "✓" : t.label, p.x, p.y);
+    });
+
+    // Particles
     for (const p of particles) {
       ctx.globalAlpha = Math.max(0, p.life);
       ctx.fillStyle = p.color;
@@ -530,62 +477,8 @@
   function loop(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
-    worldTime += dt;
-
-    if (!phaseComplete) {
-      elapsedTime += dt;
-      hudTimeEl.textContent = formatTime(elapsedTime);
-    }
-
-    bridges.forEach((b) => {
-      if (b.progress < 1) {
-        b.progress = Math.min(1, b.progress + dt * 1.6);
-        if (b.progress >= 1) {
-          islands[b.to].revealed = true;
-          const pos = islandPos(islands[b.to]);
-          spawnBurst(pos.x, pos.y, "#6df5c8");
-          syncUI();
-        }
-      }
-    });
-
-    if (crossing) {
-      crossingProgress = Math.min(1, crossingProgress + dt * 0.95);
-      if (crossingProgress >= 1) {
-        crossing = false;
-        currentIslandIndex += 1;
-        const reached = islands[currentIslandIndex];
-        if (reached.isFinal) {
-          phaseComplete = true;
-          const pos = islandPos(reached);
-          spawnBurst(pos.x, pos.y, "#ffe17d");
-          playTone([523.25, 659.25, 783.99, 1046.5], 0.55);
-          const isLast = currentPhaseIndex === PHASES.length - 1;
-          overlayKickerEl.textContent = isLast ? "EXPEDITION COMPLETE" : `PHASE ${currentPhaseIndex + 1} COMPLETE`;
-          overlayTitleEl.textContent = isLast ? "Master Pathfinder!" : "Hidden Island Reached!";
-          overlayTimeEl.textContent = formatTime(elapsedTime);
-          overlayBridgesEl.textContent = String(bridges.length);
-          btnNextPhase.textContent = isLast ? "Play Again" : "Next Phase";
-          setTimeout(() => overlayEl.classList.remove("hidden"), 450);
-        }
-        syncUI();
-      }
-    }
-
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.x += p.vx * dt; p.y += p.vy * dt;
-      p.vx *= 0.95; p.vy *= 0.95;
-      p.life -= dt * 0.9;
-      if (p.life <= 0) particles.splice(i, 1);
-    }
-
-    drawOcean();
-    drawAimLine();
-    drawBridges();
-    drawIslands();
-    drawExplorer();
-    drawParticles();
+    update(dt);
+    render();
     requestAnimationFrame(loop);
   }
 

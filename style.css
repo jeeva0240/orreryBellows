@@ -1,10 +1,11 @@
 :root {
-  --bg-ocean: #0b3c52;
+  --bg-ocean: #092c3e;
   --brass-light: #f4d88c;
   --brass-mid: #c59643;
-  --teal-glass: rgba(8, 38, 54, 0.8);
+  --teal-glass: rgba(7, 34, 48, 0.84);
   --teal-border: rgba(244, 216, 140, 0.42);
   --emerald: #20c997;
+  --danger: #ff5c5c;
   --ink: #2a2115;
 }
 
@@ -47,7 +48,7 @@ body {
   background: radial-gradient(
     ellipse at center,
     rgba(0, 0, 0, 0) 56%,
-    rgba(4, 20, 30, 0.45) 100%
+    rgba(3, 14, 22, 0.5) 100%
   );
 }
 
@@ -69,7 +70,6 @@ body {
   backdrop-filter: blur(8px);
   padding: 10px 16px;
   border-radius: 14px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
 }
 
 .phase-label {
@@ -78,13 +78,11 @@ body {
   font-weight: 700;
   letter-spacing: 0.16em;
   color: var(--brass-light);
-  margin-bottom: 2px;
 }
 
 .phase-name {
   font-family: Georgia, "Times New Roman", serif;
   font-size: 20px;
-  font-weight: 600;
   color: #fff9ec;
 }
 
@@ -122,7 +120,7 @@ body {
   color: #6df5c8;
 }
 
-/* Top-Right Action Buttons */
+/* Top-Right Buttons */
 .hud-top-right {
   position: absolute;
   top: 20px;
@@ -154,8 +152,8 @@ body {
   opacity: 0.55;
 }
 
-/* Bottom-Left: Azimuth Bridge Controls */
-.azimuth-panel {
+/* Bottom-Left Tracker Panel */
+.tracker-panel {
   position: absolute;
   left: 22px;
   bottom: 22px;
@@ -165,11 +163,11 @@ body {
   backdrop-filter: blur(10px);
   border-radius: 18px;
   padding: 14px 16px 16px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
   z-index: 10;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 10px;
 }
 
 .panel-header {
@@ -185,7 +183,7 @@ body {
   color: var(--brass-light);
 }
 
-.panel-diff {
+.panel-status {
   font-size: 11px;
   font-weight: 700;
   color: #f4ebd6;
@@ -195,10 +193,67 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.panel-diff.aligned {
+.panel-status.aligned {
   background: rgba(32, 201, 151, 0.22);
   color: #6df5c8;
   border: 1px solid rgba(109, 245, 200, 0.5);
+}
+
+.panel-status.blocked {
+  background: rgba(255, 92, 92, 0.22);
+  color: #ff9c9c;
+  border: 1px solid rgba(255, 92, 92, 0.55);
+}
+
+.target-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.target-tab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(244, 216, 140, 0.25);
+  background: rgba(5, 24, 36, 0.65);
+  color: #e9dfc6;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.target-tab.active {
+  background: rgba(244, 216, 140, 0.18);
+  border-color: var(--brass-light);
+  color: #fff9ec;
+}
+
+.target-tab.locked {
+  border-color: rgba(109, 245, 200, 0.6);
+  background: rgba(32, 201, 151, 0.18);
+}
+
+.tab-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brass-light);
+}
+
+.target-tab.locked .tab-dot {
+  background: var(--emerald);
+  box-shadow: 0 0 8px rgba(32, 201, 151, 0.8);
+}
+
+.tab-state {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
 }
 
 #azimuth-slider {
@@ -220,7 +275,6 @@ body {
   border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #fff2c6, #b88735);
   border: 2px solid #fff7e0;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
   cursor: pointer;
 }
 
@@ -250,27 +304,22 @@ body {
 
 .angle-btn:hover {
   border-color: var(--brass-light);
-  color: #fff6dc;
 }
 
-.angle-btn:active {
-  transform: scale(0.93);
-}
-
-.action-btn {
-  min-width: 146px;
-  padding: 9px 14px;
+.lock-btn {
+  min-width: 138px;
+  padding: 9px 12px;
   border-radius: 11px;
-  border: 1px solid rgba(244, 216, 140, 0.28);
+  border: 1px solid rgba(244, 216, 140, 0.25);
   background: rgba(255, 255, 255, 0.08);
-  color: rgba(244, 235, 214, 0.7);
+  color: rgba(244, 235, 214, 0.65);
   font-size: 12.5px;
   font-weight: 700;
   cursor: not-allowed;
-  transition: all 0.16s ease;
+  transition: all 0.14s ease;
 }
 
-.action-btn.ready {
+.lock-btn.ready {
   cursor: pointer;
   border-color: #6df5c8;
   background: linear-gradient(180deg, #1fb88b 0%, #127d60 100%);
@@ -278,15 +327,13 @@ body {
   box-shadow: 0 0 18px rgba(32, 201, 151, 0.48);
 }
 
-.action-btn.cross {
-  cursor: pointer;
-  border-color: #ffe8a3;
-  background: linear-gradient(180deg, #d6a442 0%, #996c1d 100%);
-  color: #1f1404;
-  box-shadow: 0 0 18px rgba(244, 216, 140, 0.45);
+.lock-btn.blocked {
+  border-color: rgba(255, 92, 92, 0.6);
+  background: rgba(255, 92, 92, 0.2);
+  color: #ffb4b4;
 }
 
-/* Bottom-Right Brass Compass */
+/* Bottom-Right Compass */
 .compass-widget {
   position: absolute;
   right: 24px;
@@ -306,16 +353,16 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow:
-    0 12px 30px rgba(0, 0, 0, 0.42),
-    0 0 0 2px rgba(244, 216, 140, 0.25);
-  transition: box-shadow 0.25s ease;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42), 0 0 0 2px rgba(244, 216, 140, 0.25);
+  transition: box-shadow 0.2s ease;
 }
 
 .compass-bezel.aligned {
-  box-shadow:
-    0 0 26px rgba(32, 201, 151, 0.72),
-    0 0 0 3px #6df5c8;
+  box-shadow: 0 0 26px rgba(32, 201, 151, 0.72), 0 0 0 3px #6df5c8;
+}
+
+.compass-bezel.blocked {
+  box-shadow: 0 0 24px rgba(255, 92, 92, 0.7), 0 0 0 3px #ff5c5c;
 }
 
 .compass-cardinal {
@@ -373,7 +420,7 @@ body {
 .overlay {
   position: absolute;
   inset: 0;
-  background: rgba(4, 20, 30, 0.6);
+  background: rgba(3, 14, 22, 0.62);
   backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
@@ -389,19 +436,14 @@ body {
 }
 
 .overlay-card {
-  width: min(92vw, 390px);
+  width: min(92vw, 380px);
   background: linear-gradient(170deg, #faf3e3 0%, #eadbc0 100%);
   color: var(--ink);
   border: 3px solid var(--brass-mid);
   border-radius: 22px;
-  padding: 32px 28px 28px;
+  padding: 30px 26px 26px;
   text-align: center;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
-}
-
-.overlay-crest {
-  color: #127d60;
-  margin-bottom: 10px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
 }
 
 .overlay-kicker {
@@ -423,7 +465,7 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  margin-bottom: 24px;
+  margin-bottom: 22px;
 }
 
 .overlay-stat {
@@ -437,7 +479,7 @@ body {
   display: block;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #7c5c29;
   margin-bottom: 4px;
@@ -452,7 +494,7 @@ body {
 
 .primary-btn {
   width: 100%;
-  padding: 14px 20px;
+  padding: 13px 20px;
   border-radius: 12px;
   border: 1px solid #6b4714;
   background: linear-gradient(180deg, #1b6582 0%, #104258 100%);
@@ -463,29 +505,10 @@ body {
 }
 
 @media (max-width: 760px) {
-  .azimuth-panel {
-    width: calc(100vw - 165px);
-    min-width: 210px;
-    left: 14px;
-    bottom: 14px;
-  }
-  .controls-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .compass-bezel {
-    width: 124px;
-    height: 124px;
-  }
-  #compass-svg {
-    width: 118px;
-    height: 118px;
-  }
-  .compass-widget {
-    right: 14px;
-    bottom: 14px;
-  }
-  .controls-hint {
-    display: none;
-  }
+  .tracker-panel { width: calc(100vw - 165px); min-width: 210px; left: 14px; bottom: 14px; }
+  .controls-row { flex-direction: column; align-items: stretch; }
+  .compass-bezel { width: 124px; height: 124px; }
+  #compass-svg { width: 118px; height: 118px; }
+  .compass-widget { right: 14px; bottom: 14px; }
+  .controls-hint { display: none; }
 }
