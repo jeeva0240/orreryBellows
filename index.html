@@ -3,29 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Azimuth — Magical Storm Ocean</title>
+  <title>Azimuth — Four Islands Tower Link</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="game-root">
-    <canvas id="storm-canvas"></canvas>
+    <canvas id="scene-canvas"></canvas>
 
     <div class="vignette" aria-hidden="true"></div>
 
-    <!-- Top-Left Phase & Weather HUD -->
+    <!-- Top-Left Phase & Link HUD -->
     <header class="hud-top-left">
       <div class="brand-badge">
         <span class="phase-label" id="phase-label">PHASE 1 OF 4</span>
-        <h1 class="phase-name" id="phase-name">Arcane Squall</h1>
+        <h1 class="phase-name" id="phase-name">Four Spires</h1>
       </div>
       <div class="stats-row">
-        <div class="stat-pill weather-pill" id="weather-pill">
-          <span class="stat-key">WEATHER</span>
-          <span class="stat-val" id="hud-weather">CALM</span>
+        <div class="stat-pill">
+          <span class="stat-key">BRIDGES</span>
+          <span class="stat-val" id="hud-bridges">0 / 4</span>
         </div>
         <div class="stat-pill">
-          <span class="stat-key">DIST</span>
-          <span class="stat-val" id="hud-dist">0.0 nm</span>
+          <span class="stat-key">BEARING</span>
+          <span class="stat-val target-val" id="hud-bearing">000°</span>
         </div>
         <div class="stat-pill">
           <span class="stat-key">TIME</span>
@@ -51,17 +51,45 @@
       </button>
     </div>
 
-    <!-- Bottom-Left: Four Directional Controls -->
-    <div class="controls-pad" id="controls-pad" aria-label="Directional Controls">
-      <button class="dir-btn dir-up" data-dir="up" aria-label="Sail North">▲</button>
-      <button class="dir-btn dir-left" data-dir="left" aria-label="Sail West">◄</button>
-      <div class="dir-center" aria-hidden="true"><span></span></div>
-      <button class="dir-btn dir-right" data-dir="right" aria-label="Sail East">►</button>
-      <button class="dir-btn dir-down" data-dir="down" aria-label="Sail South">▼</button>
-    </div>
+    <!-- Bottom-Left: Transit Scope & Bridge Alignment Panel -->
+    <section class="scope-panel" aria-label="Transit Scope Controls">
+      <div class="panel-header">
+        <span class="panel-title">TRANSIT SCOPE &amp; BRIDGES</span>
+        <span class="panel-status" id="panel-status">Δ 0°</span>
+      </div>
 
-    <!-- Bottom-Right: Brass Storm Compass -->
-    <div class="compass-widget" aria-label="Player Compass">
+      <div class="bridge-tabs">
+        <button class="bridge-tab active" id="tab-0" data-index="0">1→2</button>
+        <button class="bridge-tab" id="tab-1" data-index="1">2→3</button>
+        <button class="bridge-tab" id="tab-2" data-index="2">3→4</button>
+        <button class="bridge-tab" id="tab-3" data-index="3">4→1</button>
+      </div>
+
+      <div class="slider-row">
+        <input
+          type="range"
+          id="azimuth-slider"
+          min="0"
+          max="359"
+          step="1"
+          value="0"
+          aria-label="Compass Azimuth Angle"
+        />
+      </div>
+
+      <div class="controls-row">
+        <div class="angle-buttons">
+          <button class="angle-btn" id="btn-ccw-15">−15°</button>
+          <button class="angle-btn" id="btn-ccw-1">−1°</button>
+          <button class="angle-btn" id="btn-cw-1">+1°</button>
+          <button class="angle-btn" id="btn-cw-15">+15°</button>
+        </div>
+        <button class="action-btn" id="btn-action" disabled>Align Scope</button>
+      </div>
+    </section>
+
+    <!-- Bottom-Right Brass Compass -->
+    <div class="compass-widget" aria-label="Alignment Compass">
       <div class="compass-bezel" id="compass-bezel">
         <svg id="compass-svg" viewBox="0 0 200 200" width="166" height="166">
           <defs>
@@ -88,6 +116,11 @@
           <text x="100" y="177" text-anchor="middle" class="compass-cardinal">S</text>
           <text x="31" y="106" text-anchor="middle" class="compass-cardinal">W</text>
 
+          <g id="compass-target-marker" transform="translate(100,100) rotate(0)">
+            <polygon points="0,-84 -7,-69 7,-69" fill="#18a37f" stroke="#0c5240" stroke-width="1" />
+            <line x1="0" y1="-69" x2="0" y2="-52" stroke="#18a37f" stroke-width="2" stroke-dasharray="3 3" />
+          </g>
+
           <g id="compass-needle" transform="translate(100,100) rotate(0)">
             <polygon points="0,-64 8,0 0,6 -8,0" fill="#d14234" stroke="#6e1d15" stroke-width="1" />
             <polygon points="0,50 6,0 0,-6 -6,0" fill="#2c3e50" stroke="#18232d" stroke-width="1" />
@@ -98,27 +131,29 @@
           <circle cx="100" cy="100" r="3" fill="#fff5d6" />
         </svg>
       </div>
-      <div class="compass-readout" id="compass-readout">STABLE · 000°</div>
+      <div class="compass-readout">
+        <span id="compass-azimuth">000° N</span>
+      </div>
     </div>
 
     <!-- Brief Hint -->
     <div id="controls-hint" class="controls-hint">
-      Sail with <strong>WASD / Arrows</strong> when the compass is <strong>CALM</strong> · Wait out <strong>STORM</strong> surges when the needle shifts!
+      Connect all <strong>4 floating islands</strong> with laser bridges, then click <strong>Activate Tower</strong>!
     </div>
 
     <!-- Phase Complete Overlay -->
     <div id="phase-overlay" class="overlay hidden" role="dialog" aria-modal="true">
       <div class="overlay-card">
         <p class="overlay-kicker" id="overlay-kicker">PHASE COMPLETE</p>
-        <h2 class="overlay-title" id="overlay-title">Safe Harbor Reached!</h2>
+        <h2 class="overlay-title" id="overlay-title">Navigation Tower Online!</h2>
         <div class="overlay-stats">
           <div class="overlay-stat">
             <span class="overlay-stat-label">Time</span>
-            <span class="overlay-stat-value" id="overlay-time">00:19</span>
+            <span class="overlay-stat-value" id="overlay-time">00:22</span>
           </div>
           <div class="overlay-stat">
-            <span class="overlay-stat-label">Phase</span>
-            <span class="overlay-stat-value" id="overlay-phase">1 / 4</span>
+            <span class="overlay-stat-label">Bridges</span>
+            <span class="overlay-stat-value" id="overlay-bridges">4 / 4</span>
           </div>
         </div>
         <button id="btn-next-phase" class="primary-btn">Next Phase</button>

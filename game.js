@@ -1,34 +1,46 @@
 (() => {
   "use strict";
 
-  const canvas = document.getElementById("storm-canvas");
+  const canvas = document.getElementById("scene-canvas");
   const ctx = canvas.getContext("2d");
 
   const phaseLabelEl = document.getElementById("phase-label");
   const phaseNameEl = document.getElementById("phase-name");
-  const weatherPillEl = document.getElementById("weather-pill");
-  const hudWeatherEl = document.getElementById("hud-weather");
-  const hudDistEl = document.getElementById("hud-dist");
+  const hudBridgesEl = document.getElementById("hud-bridges");
+  const hudBearingEl = document.getElementById("hud-bearing");
   const hudTimeEl = document.getElementById("hud-time");
-  const controlsPadEl = document.getElementById("controls-pad");
+  const panelStatusEl = document.getElementById("panel-status");
+  const azimuthSlider = document.getElementById("azimuth-slider");
+  const btnCcw15 = document.getElementById("btn-ccw-15");
+  const btnCcw1 = document.getElementById("btn-ccw-1");
+  const btnCw1 = document.getElementById("btn-cw-1");
+  const btnCw15 = document.getElementById("btn-cw-15");
+  const btnAction = document.getElementById("btn-action");
+  const tabBtns = [
+    document.getElementById("tab-0"),
+    document.getElementById("tab-1"),
+    document.getElementById("tab-2"),
+    document.getElementById("tab-3"),
+  ];
   const compassBezelEl = document.getElementById("compass-bezel");
   const compassNeedleEl = document.getElementById("compass-needle");
+  const compassTargetMarkerEl = document.getElementById("compass-target-marker");
   const compassTicksEl = document.getElementById("compass-ticks");
-  const compassReadoutEl = document.getElementById("compass-readout");
+  const compassAzimuthEl = document.getElementById("compass-azimuth");
   const controlsHintEl = document.getElementById("controls-hint");
 
   const overlayEl = document.getElementById("phase-overlay");
   const overlayKickerEl = document.getElementById("overlay-kicker");
   const overlayTitleEl = document.getElementById("overlay-title");
   const overlayTimeEl = document.getElementById("overlay-time");
-  const overlayPhaseEl = document.getElementById("overlay-phase");
+  const overlayBridgesEl = document.getElementById("overlay-bridges");
   const btnNextPhase = document.getElementById("btn-next-phase");
   const btnRestart = document.getElementById("btn-restart");
   const btnSound = document.getElementById("btn-sound");
   const soundWave1 = document.getElementById("sound-wave-1");
   const soundWave2 = document.getElementById("sound-wave-2");
 
-  // Build compass degree ticks
+  // Compass degree ticks
   for (let deg = 0; deg < 360; deg += 5) {
     const isMajor = deg % 30 === 0;
     const isCardinal = deg % 90 === 0;
@@ -44,57 +56,47 @@
     compassTicksEl.appendChild(line);
   }
 
-  // 4 Phases with storm cycle timing and drifting magical storm obstacles
+  // 4 Phases: Four floating islands separated by deep chasms + central navigation tower
   const PHASES = [
     {
-      name: "Arcane Squall",
-      start: { x: 0.14, y: 0.56 },
-      dest: { x: 0.84, y: 0.42 },
-      calmDur: 4.5,
-      stormDur: 2.6,
-      obstacles: [
-        { x: 0.42, y: 0.36, r: 40, vx: 0.03, vy: 0.04 },
-        { x: 0.62, y: 0.62, r: 42, vx: -0.025, vy: -0.035 },
+      name: "Four Spires",
+      islands: [
+        { label: "1", x: 0.25, y: 0.3, r: 48 },
+        { label: "2", x: 0.75, y: 0.3, r: 48 },
+        { label: "3", x: 0.75, y: 0.68, r: 48 },
+        { label: "4", x: 0.25, y: 0.68, r: 48 },
       ],
     },
     {
-      name: "Violet Tempest",
-      start: { x: 0.14, y: 0.72 },
-      dest: { x: 0.85, y: 0.28 },
-      calmDur: 4.0,
-      stormDur: 2.9,
-      obstacles: [
-        { x: 0.34, y: 0.44, r: 42, vx: 0.04, vy: 0.03 },
-        { x: 0.54, y: 0.62, r: 38, vx: -0.035, vy: -0.045 },
-        { x: 0.68, y: 0.34, r: 40, vx: 0.03, vy: 0.04 },
+      name: "Diamond Rift",
+      islands: [
+        { label: "1", x: 0.5, y: 0.19, r: 46 },
+        { label: "2", x: 0.8, y: 0.48, r: 46 },
+        { label: "3", x: 0.5, y: 0.74, r: 46 },
+        { label: "4", x: 0.2, y: 0.48, r: 46 },
       ],
     },
     {
-      name: "Maelstrom Gate",
-      start: { x: 0.14, y: 0.28 },
-      dest: { x: 0.85, y: 0.7 },
-      calmDur: 3.6,
-      stormDur: 3.1,
-      obstacles: [
-        { x: 0.32, y: 0.52, r: 44, vx: 0.045, vy: -0.03 },
-        { x: 0.52, y: 0.34, r: 40, vx: -0.04, vy: 0.05 },
-        { x: 0.7, y: 0.58, r: 42, vx: 0.035, vy: -0.04 },
+      name: "Skewed Chasms",
+      islands: [
+        { label: "1", x: 0.2, y: 0.32, r: 46 },
+        { label: "2", x: 0.64, y: 0.2, r: 46 },
+        { label: "3", x: 0.82, y: 0.66, r: 46 },
+        { label: "4", x: 0.34, y: 0.72, r: 46 },
       ],
     },
     {
-      name: "Eye of the Storm",
-      start: { x: 0.14, y: 0.5 },
-      dest: { x: 0.86, y: 0.5 },
-      calmDur: 3.2,
-      stormDur: 3.2,
-      obstacles: [
-        { x: 0.3, y: 0.32, r: 40, vx: 0.04, vy: 0.055 },
-        { x: 0.48, y: 0.66, r: 44, vx: -0.045, vy: -0.05 },
-        { x: 0.62, y: 0.34, r: 42, vx: 0.05, vy: 0.045 },
-        { x: 0.74, y: 0.68, r: 38, vx: -0.04, vy: -0.045 },
+      name: "Grand Beacon",
+      islands: [
+        { label: "1", x: 0.18, y: 0.66, r: 46 },
+        { label: "2", x: 0.34, y: 0.22, r: 46 },
+        { label: "3", x: 0.8, y: 0.26, r: 46 },
+        { label: "4", x: 0.76, y: 0.72, r: 46 },
       ],
     },
   ];
+
+  const ALIGN_TOLERANCE = 4;
 
   // Audio
   let soundEnabled = true;
@@ -117,7 +119,7 @@
       osc.type = "triangle";
       osc.frequency.setValueAtTime(f, now + i * 0.08);
       gain.gain.setValueAtTime(0.0001, now + i * 0.08);
-      gain.gain.exponentialRampToValueAtTime(0.12, now + i * 0.08 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.13, now + i * 0.08 + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + dur);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
@@ -129,19 +131,14 @@
   // State
   let currentPhaseIndex = 0;
   let phase = PHASES[0];
-  let obstacles = [];
-  let isStorm = false;
-  let cycleTimer = 0;
-  let phaseComplete = false;
+  let bridges = [];
+  let activeIndex = 0;
+  let azimuth = 0;
+  let towerActivated = false;
   let elapsedTime = 0;
   let worldTime = 0;
-  let hasMoved = false;
-  let needleDisplayAngle = 0;
-  let lightningAlpha = 0;
+  let hasInteracted = false;
   let particles = [];
-
-  const player = { x: 0.14, y: 0.56, angle: 0 };
-  const input = { up: false, down: false, left: false, right: false };
 
   let width = 1280;
   let height = 720;
@@ -156,25 +153,45 @@
   window.addEventListener("resize", resize);
   resize();
 
-  function toScreen(pt) { return { x: pt.x * width, y: pt.y * height }; }
+  function normDeg(d) { return ((Math.round(d) % 360) + 360) % 360; }
+  function shortestDiff(a, b) { return Math.abs(((b - a + 540) % 360) - 180); }
+  function degToCardinal(d) {
+    return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(d / 45) % 8];
+  }
   function formatTime(sec) {
     const m = Math.floor(sec / 60);
     const s = Math.floor(sec % 60);
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }
+  function islPos(idx) {
+    const isl = phase.islands[idx];
+    const bob = Math.sin(worldTime * 1.1 + idx * 1.4) * 5;
+    return { x: isl.x * width, y: isl.y * height + bob, r: isl.r };
+  }
+  function towerPos() {
+    let sx = 0, sy = 0;
+    phase.islands.forEach((isl) => { sx += isl.x; sy += isl.y; });
+    return { x: (sx / 4) * width, y: (sy / 4) * height };
+  }
+  function bridgeBearing(b) {
+    const p1 = islPos(b.from);
+    const p2 = islPos(b.to);
+    return ((Math.atan2(p2.x - p1.x, -(p2.y - p1.y)) * 180) / Math.PI + 360) % 360;
+  }
 
   function loadPhase(index) {
     currentPhaseIndex = index % PHASES.length;
     phase = PHASES[currentPhaseIndex];
-    obstacles = phase.obstacles.map((o) => ({ ...o }));
-    player.x = phase.start.x;
-    player.y = phase.start.y;
-    player.angle = 0;
-    isStorm = false;
-    cycleTimer = 0;
-    phaseComplete = false;
+    bridges = [
+      { from: 0, to: 1, label: "1→2", built: false },
+      { from: 1, to: 2, label: "2→3", built: false },
+      { from: 2, to: 3, label: "3→4", built: false },
+      { from: 3, to: 0, label: "4→1", built: false },
+    ];
+    activeIndex = 0;
+    azimuth = 0;
+    towerActivated = false;
     elapsedTime = 0;
-    lightningAlpha = 0;
     particles = [];
 
     phaseLabelEl.textContent = `PHASE ${currentPhaseIndex + 1} OF ${PHASES.length}`;
@@ -182,54 +199,71 @@
     overlayEl.classList.add("hidden");
   }
 
-  function spawnBurst(x, y, color) {
-    for (let i = 0; i < 30; i++) {
+  function setAzimuth(deg) {
+    if (towerActivated) return;
+    if (!hasInteracted) {
+      hasInteracted = true;
+      controlsHintEl.classList.add("hidden");
+    }
+    azimuth = normDeg(deg);
+    azimuthSlider.value = String(azimuth);
+  }
+
+  function spawnBurst(x, y, color, count = 28) {
+    for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 60 + Math.random() * 150;
-      particles.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, size: 2.5 + Math.random() * 4, life: 1, color });
+      const spd = 65 + Math.random() * 170;
+      particles.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, size: 2.5 + Math.random() * 4.5, life: 1, color });
     }
   }
 
-  // Input
-  const KEY_MAP = {
-    ArrowUp: "up", KeyW: "up",
-    ArrowDown: "down", KeyS: "down",
-    ArrowLeft: "left", KeyA: "left",
-    ArrowRight: "right", KeyD: "right",
-  };
-  const dirBtns = {
-    up: document.querySelector('.dir-btn[data-dir="up"]'),
-    down: document.querySelector('.dir-btn[data-dir="down"]'),
-    left: document.querySelector('.dir-btn[data-dir="left"]'),
-    right: document.querySelector('.dir-btn[data-dir="right"]'),
-  };
-  function setDir(dir, active) {
-    input[dir] = active;
-    if (dirBtns[dir]) dirBtns[dir].classList.toggle("active", active);
-    if (active && !hasMoved) {
-      hasMoved = true;
-      controlsHintEl.classList.add("hidden");
+  function triggerAction() {
+    if (towerActivated) { loadPhase(currentPhaseIndex + 1); return; }
+    const allBuilt = bridges.every((b) => b.built);
+    if (allBuilt) {
+      towerActivated = true;
+      const tp = towerPos();
+      spawnBurst(tp.x, tp.y, "#ffe17d", 48);
+      playTone([523.25, 659.25, 783.99, 1046.5], 0.55);
+      const isLast = currentPhaseIndex === PHASES.length - 1;
+      overlayKickerEl.textContent = isLast ? "ALL TOWERS ONLINE" : `PHASE ${currentPhaseIndex + 1} COMPLETE`;
+      overlayTitleEl.textContent = isLast ? "Grand Navigator!" : "Navigation Tower Online!";
+      overlayTimeEl.textContent = formatTime(elapsedTime);
+      overlayBridgesEl.textContent = "4 / 4";
+      btnNextPhase.textContent = isLast ? "Play Again" : "Next Phase";
+      setTimeout(() => overlayEl.classList.remove("hidden"), 450);
+      return;
+    }
+
+    const b = bridges[activeIndex];
+    if (!b || b.built) return;
+    if (shortestDiff(azimuth, bridgeBearing(b)) <= ALIGN_TOLERANCE) {
+      b.built = true;
+      const p1 = islPos(b.from);
+      const p2 = islPos(b.to);
+      spawnBurst((p1.x + p2.x) / 2, (p1.y + p2.y) / 2, "#45f3ff", 24);
+      playTone([440, 554.37, 659.25], 0.25);
+      const nextIdx = bridges.findIndex((x) => !x.built);
+      if (nextIdx !== -1) activeIndex = nextIdx;
     }
   }
+
+  // Events
+  azimuthSlider.addEventListener("input", () => { ensureAudio(); setAzimuth(Number(azimuthSlider.value)); });
+  btnCcw15.addEventListener("click", () => { ensureAudio(); setAzimuth(azimuth - 15); });
+  btnCcw1.addEventListener("click", () => { ensureAudio(); setAzimuth(azimuth - 1); });
+  btnCw1.addEventListener("click", () => { ensureAudio(); setAzimuth(azimuth + 1); });
+  btnCw15.addEventListener("click", () => { ensureAudio(); setAzimuth(azimuth + 15); });
+  btnAction.addEventListener("click", () => { ensureAudio(); triggerAction(); });
+
+  tabBtns.forEach((btn, i) => btn.addEventListener("click", () => { activeIndex = i; }));
+
   window.addEventListener("keydown", (e) => {
-    const dir = KEY_MAP[e.code];
-    if (dir) { e.preventDefault(); ensureAudio(); setDir(dir, true); }
-    else if (e.code === "KeyR") loadPhase(currentPhaseIndex);
-    else if ((e.code === "Enter" || e.code === "Space") && phaseComplete) loadPhase(currentPhaseIndex + 1);
-  });
-  window.addEventListener("keyup", (e) => {
-    const dir = KEY_MAP[e.code];
-    if (dir) setDir(dir, false);
-  });
-  window.addEventListener("blur", () => {
-    ["up", "down", "left", "right"].forEach((d) => setDir(d, false));
-  });
-  Object.entries(dirBtns).forEach(([dir, btn]) => {
-    if (!btn) return;
-    btn.addEventListener("pointerdown", (e) => { e.preventDefault(); ensureAudio(); setDir(dir, true); });
-    btn.addEventListener("pointerup", (e) => { e.preventDefault(); setDir(dir, false); });
-    btn.addEventListener("pointerleave", (e) => { e.preventDefault(); setDir(dir, false); });
-    btn.addEventListener("pointercancel", (e) => { e.preventDefault(); setDir(dir, false); });
+    if (e.code === "ArrowLeft" || e.code === "KeyA") { e.preventDefault(); ensureAudio(); setAzimuth(azimuth - (e.shiftKey ? 15 : 3)); }
+    else if (e.code === "ArrowRight" || e.code === "KeyD") { e.preventDefault(); ensureAudio(); setAzimuth(azimuth + (e.shiftKey ? 15 : 3)); }
+    else if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); ensureAudio(); triggerAction(); }
+    else if (e.code === "Tab") { e.preventDefault(); activeIndex = (activeIndex + 1) % 4; }
+    else if (e.code === "KeyR" && !towerActivated) loadPhase(currentPhaseIndex);
   });
 
   btnRestart.addEventListener("click", () => loadPhase(currentPhaseIndex));
@@ -243,189 +277,179 @@
 
   function update(dt) {
     worldTime += dt;
-    if (lightningAlpha > 0) lightningAlpha = Math.max(0, lightningAlpha - dt * 2.5);
-
-    if (!phaseComplete) {
-      elapsedTime += dt;
-      cycleTimer += dt;
-      if (!isStorm && cycleTimer >= phase.calmDur) {
-        isStorm = true;
-        cycleTimer = 0;
-        lightningAlpha = 0.55;
-      } else if (isStorm && cycleTimer >= phase.stormDur) {
-        isStorm = false;
-        cycleTimer = 0;
-      }
-
-      // Move storm obstacles
-      obstacles.forEach((o) => {
-        o.x += o.vx * dt;
-        o.y += o.vy * dt;
-        if (o.x < 0.14 || o.x > 0.86) o.vx *= -1;
-        if (o.y < 0.18 || o.y > 0.82) o.vy *= -1;
-      });
-
-      // Allow player navigation only when the compass is stable (CALM)
-      if (!isStorm) {
-        let ix = 0, iy = 0;
-        if (input.left) ix -= 1;
-        if (input.right) ix += 1;
-        if (input.up) iy -= 1;
-        if (input.down) iy += 1;
-        if (ix !== 0 || iy !== 0) {
-          const len = Math.hypot(ix, iy);
-          ix /= len; iy /= len;
-          const speed = 230;
-          player.x = Math.max(0.08, Math.min(0.92, player.x + (ix * speed * dt) / width));
-          player.y = Math.max(0.12, Math.min(0.88, player.y + (iy * speed * dt) / height));
-          player.angle = Math.atan2(iy, ix);
-        }
-      }
-
-      // Storm obstacle pushback collision
-      const ps = toScreen(player);
-      obstacles.forEach((o) => {
-        const op = toScreen(o);
-        const dx = ps.x - op.x;
-        const dy = ps.y - op.y;
-        const dist = Math.hypot(dx, dy);
-        const minDist = o.r + 16;
-        if (dist < minDist && dist > 0.001) {
-          const nx = dx / dist;
-          const ny = dy / dist;
-          player.x = Math.max(0.08, Math.min(0.92, (op.x + nx * minDist) / width));
-          player.y = Math.max(0.12, Math.min(0.88, (op.y + ny * minDist) / height));
-        }
-      });
-
-      // Destination check
-      const dp = toScreen(phase.dest);
-      const distPx = Math.hypot(ps.x - dp.x, ps.y - dp.y);
-      hudDistEl.textContent = `${(distPx / 55).toFixed(1)} nm`;
-      if (distPx <= 38) {
-        phaseComplete = true;
-        spawnBurst(dp.x, dp.y, "#ffe17d");
-        playTone([523.25, 659.25, 783.99, 1046.5], 0.5);
-        const isLast = currentPhaseIndex === PHASES.length - 1;
-        overlayKickerEl.textContent = isLast ? "ALL STORMS CLEARED" : `PHASE ${currentPhaseIndex + 1} COMPLETE`;
-        overlayTitleEl.textContent = isLast ? "Storm Navigator!" : "Safe Harbor Reached!";
-        overlayTimeEl.textContent = formatTime(elapsedTime);
-        overlayPhaseEl.textContent = `${currentPhaseIndex + 1} / ${PHASES.length}`;
-        btnNextPhase.textContent = isLast ? "Play Again" : "Next Phase";
-        setTimeout(() => overlayEl.classList.remove("hidden"), 400);
-      }
-
-      // Compass bearing calculation (shifts wildly during storm)
-      const trueBearing = ((Math.atan2(dp.x - ps.x, -(dp.y - ps.y)) * 180) / Math.PI + 360) % 360;
-      if (isStorm) {
-        needleDisplayAngle = trueBearing + Math.sin(worldTime * 11) * 58 + Math.cos(worldTime * 7) * 32;
-      } else {
-        needleDisplayAngle = trueBearing;
-      }
-
-      compassNeedleEl.setAttribute("transform", `translate(100,100) rotate(${needleDisplayAngle.toFixed(1)})`);
-      compassBezelEl.classList.toggle("storm", isStorm);
-      compassReadoutEl.classList.toggle("storm", isStorm);
-      compassReadoutEl.textContent = isStorm
-        ? "SHIFTING · WAIT"
-        : `STABLE · ${String(Math.round(trueBearing)).padStart(3, "0")}°`;
-
-      weatherPillEl.className = isStorm ? "stat-pill weather-pill storm" : "stat-pill weather-pill calm";
-      hudWeatherEl.textContent = isStorm ? "STORM" : "CALM";
-      hudTimeEl.textContent = formatTime(elapsedTime);
-      controlsPadEl.classList.toggle("locked", isStorm);
-    }
+    if (!towerActivated) elapsedTime += dt;
 
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx * dt; p.y += p.vy * dt;
       p.vx *= 0.94; p.vy *= 0.94;
-      p.life -= dt * 1;
+      p.life -= dt * 0.95;
       if (p.life <= 0) particles.splice(i, 1);
     }
+
+    const doneCount = bridges.filter((b) => b.built).length;
+    const allBuilt = doneCount === 4;
+    hudBridgesEl.textContent = `${doneCount} / 4`;
+    hudTimeEl.textContent = formatTime(elapsedTime);
+    compassNeedleEl.setAttribute("transform", `translate(100,100) rotate(${azimuth})`);
+    compassAzimuthEl.textContent = `${String(azimuth).padStart(3, "0")}° ${degToCardinal(azimuth)}`;
+
+    if (allBuilt) {
+      panelStatusEl.textContent = "TOWER READY";
+      panelStatusEl.className = "panel-status aligned";
+      compassBezelEl.classList.add("aligned");
+      btnAction.disabled = towerActivated;
+      btnAction.className = "action-btn tower";
+      btnAction.textContent = towerActivated ? "Online ✓" : "Activate Tower!";
+    } else {
+      const b = bridges[activeIndex];
+      const targetDeg = Math.round(bridgeBearing(b));
+      const diff = Math.round(shortestDiff(azimuth, targetDeg));
+      const aligned = !b.built && diff <= ALIGN_TOLERANCE;
+      hudBearingEl.textContent = `${String(targetDeg).padStart(3, "0")}°`;
+      compassTargetMarkerEl.setAttribute("transform", `translate(100,100) rotate(${targetDeg})`);
+      compassBezelEl.classList.toggle("aligned", aligned);
+      panelStatusEl.textContent = b.built ? "BUILT" : aligned ? "ALIGNED" : `Δ ${diff}°`;
+      panelStatusEl.className = aligned || b.built ? "panel-status aligned" : "panel-status";
+      btnAction.disabled = !aligned;
+      btnAction.className = aligned ? "action-btn ready" : "action-btn";
+      btnAction.textContent = b.built ? "Connected" : aligned ? "Build Bridge" : "Align Scope";
+    }
+
+    bridges.forEach((b, i) => {
+      tabBtns[i].classList.toggle("active", i === activeIndex && !allBuilt);
+      tabBtns[i].classList.toggle("built", b.built);
+      tabBtns[i].textContent = b.built ? `${b.label} ✓` : b.label;
+    });
   }
 
   function render() {
-    const grad = ctx.createRadialGradient(width * 0.5, height * 0.5, 60, width * 0.5, height * 0.5, Math.max(width, height) * 0.72);
-    grad.addColorStop(0, isStorm ? "#1e3a5f" : "#15708a");
-    grad.addColorStop(0.65, isStorm ? "#182442" : "#0e435c");
-    grad.addColorStop(1, "#180d2e");
+    const grad = ctx.createRadialGradient(width * 0.5, height * 0.45, 60, width * 0.5, height * 0.5, Math.max(width, height) * 0.78);
+    grad.addColorStop(0, "#124e68");
+    grad.addColorStop(0.6, "#0b2e42");
+    grad.addColorStop(1, "#04121c");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
-    // Magical storm clouds ringing the ocean perimeter
-    const cloudCount = 24;
-    for (let i = 0; i < cloudCount; i++) {
-      const a = (i / cloudCount) * Math.PI * 2 + worldTime * 0.04;
-      const cx = width * 0.5 + Math.cos(a) * width * 0.52;
-      const cy = height * 0.5 + Math.sin(a) * height * 0.52;
-      const cr = 72 + Math.sin(worldTime * 1.4 + i) * 14;
-      const cg = ctx.createRadialGradient(cx, cy, 10, cx, cy, cr);
-      cg.addColorStop(0, isStorm ? "rgba(169, 112, 255, 0.55)" : "rgba(116, 78, 178, 0.36)");
-      cg.addColorStop(1, "rgba(24, 13, 46, 0)");
-      ctx.fillStyle = cg;
-      ctx.beginPath();
-      ctx.arc(cx, cy, cr, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    const tp = towerPos();
+    const allBuilt = bridges.every((b) => b.built);
 
-    // Destination harbor beacon
-    const dp = toScreen(phase.dest);
-    const pulse = (worldTime * 0.9) % 1;
-    ctx.beginPath();
-    ctx.arc(dp.x, dp.y, 26 + pulse * 30, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(255, 225, 125, ${(1 - pulse) * 0.7})`;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(dp.x, dp.y, 28, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(32, 201, 151, 0.25)";
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "#ffe17d";
-    ctx.stroke();
-    ctx.font = "800 10px 'Segoe UI', sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#ffe17d";
-    ctx.fillText("GOAL", dp.x, dp.y);
-
-    // Magical storm obstacles (swirling vortexes)
-    obstacles.forEach((o) => {
-      const p = toScreen(o);
-      const og = ctx.createRadialGradient(p.x, p.y, 6, p.x, p.y, o.r);
-      og.addColorStop(0, "rgba(217, 184, 255, 0.8)");
-      og.addColorStop(0.6, "rgba(130, 65, 220, 0.5)");
-      og.addColorStop(1, "rgba(40, 12, 80, 0)");
-      ctx.fillStyle = og;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, o.r, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = "rgba(217, 184, 255, 0.65)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, o.r * 0.62, worldTime * 3, worldTime * 3 + Math.PI * 1.4);
-      ctx.stroke();
+    // Bridges (broken & built)
+    bridges.forEach((b, i) => {
+      const p1 = islPos(b.from);
+      const p2 = islPos(b.to);
+      if (b.built) {
+        ctx.save();
+        ctx.shadowColor = "#45f3ff";
+        ctx.shadowBlur = 16;
+        ctx.strokeStyle = "#45f3ff";
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+        ctx.strokeStyle = "#eaffff";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.setLineDash([7, 11]);
+        ctx.strokeStyle = i === activeIndex ? "rgba(244, 216, 140, 0.45)" : "rgba(255, 255, 255, 0.14)";
+        ctx.lineWidth = i === activeIndex ? 2.5 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+        ctx.restore();
+      }
     });
 
-    // Player ship
-    const ps = toScreen(player);
-    ctx.save();
-    ctx.translate(ps.x, ps.y);
-    ctx.rotate(player.angle);
-    ctx.fillStyle = isStorm ? "#c39bff" : "#ffe17d";
-    ctx.strokeStyle = "#102030";
-    ctx.lineWidth = 2;
+    // When all bridges built, energize beams to central navigation tower
+    if (allBuilt) {
+      phase.islands.forEach((_, i) => {
+        const p = islPos(i);
+        ctx.save();
+        ctx.strokeStyle = towerActivated ? "rgba(255, 225, 125, 0.9)" : "rgba(109, 245, 200, 0.65)";
+        ctx.lineWidth = towerActivated ? 4 : 2.5;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(tp.x, tp.y);
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+
+    // Active transit scope laser beam
+    const active = bridges[activeIndex];
+    if (!allBuilt && active && !active.built) {
+      const p1 = islPos(active.from);
+      const rad = ((azimuth - 90) * Math.PI) / 180;
+      const len = Math.max(width, height) * 0.55;
+      const aligned = shortestDiff(azimuth, bridgeBearing(active)) <= ALIGN_TOLERANCE;
+      ctx.save();
+      ctx.strokeStyle = aligned ? "rgba(109, 245, 200, 0.9)" : "rgba(69, 243, 255, 0.5)";
+      ctx.lineWidth = aligned ? 3.5 : 2;
+      ctx.setLineDash([12, 8]);
+      ctx.lineDashOffset = -worldTime * 40;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p1.x + Math.cos(rad) * len, p1.y + Math.sin(rad) * len);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Central Navigation Tower
+    const tPulse = Math.sin(worldTime * 3.5) * 4;
     ctx.beginPath();
-    ctx.moveTo(18, 0);
-    ctx.lineTo(-12, 11);
-    ctx.lineTo(-7, 0);
-    ctx.lineTo(-12, -11);
-    ctx.closePath();
+    ctx.arc(tp.x, tp.y, 32 + tPulse, 0, Math.PI * 2);
+    ctx.fillStyle = towerActivated
+      ? "rgba(255, 225, 125, 0.35)"
+      : allBuilt
+      ? "rgba(109, 245, 200, 0.25)"
+      : "rgba(255, 255, 255, 0.06)";
     ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = towerActivated ? "#ffe17d" : allBuilt ? "#6df5c8" : "rgba(244,216,140,0.35)";
     ctx.stroke();
-    ctx.restore();
+    ctx.font = "800 9px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = towerActivated ? "#ffe17d" : allBuilt ? "#b7ffea" : "#cbd5e1";
+    ctx.fillText(towerActivated ? "ONLINE" : "TOWER", tp.x, tp.y);
+
+    // Four Floating Islands
+    phase.islands.forEach((isl, i) => {
+      const p = islPos(i);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y + 8, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(3, 14, 22, 0.48)";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = "#d9c293";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * 0.76, 0, Math.PI * 2);
+      ctx.fillStyle = "#48884d";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 14, 0, Math.PI * 2);
+      ctx.fillStyle = "#163b4c";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#f4d88c";
+      ctx.stroke();
+      ctx.font = "800 12px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#fff8e8";
+      ctx.fillText(isl.label, p.x, p.y);
+    });
 
     // Particles
     for (const p of particles) {
@@ -436,12 +460,6 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-
-    // Brief lightning flash when a storm surge begins
-    if (lightningAlpha > 0) {
-      ctx.fillStyle = `rgba(220, 195, 255, ${(lightningAlpha * 0.28).toFixed(3)})`;
-      ctx.fillRect(0, 0, width, height);
-    }
   }
 
   let lastTime = performance.now();
