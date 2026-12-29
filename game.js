@@ -1,120 +1,105 @@
 (() => {
   "use strict";
 
-  const canvas = document.getElementById("game-canvas");
+  const canvas = document.getElementById("scene-canvas");
   const ctx = canvas.getContext("2d");
 
   const phaseLabelEl = document.getElementById("phase-label");
   const phaseNameEl = document.getElementById("phase-name");
-  const hudCpEl = document.getElementById("hud-cp");
-  const hudTimerEl = document.getElementById("hud-timer");
-  const timerPillEl = document.getElementById("timer-pill");
-  const batPctEl = document.getElementById("bat-pct");
-  const batFillEl = document.getElementById("bat-fill");
-  const batStateEl = document.getElementById("bat-state");
-  const btnDash = document.getElementById("btn-dash");
+  const hudBridgesEl = document.getElementById("hud-bridges");
+  const hudBearingEl = document.getElementById("hud-bearing");
+  const hudTimeEl = document.getElementById("hud-time");
+  const panelStatusEl = document.getElementById("panel-status");
+  const azimuthSlider = document.getElementById("azimuth-slider");
+  const btnCcw15 = document.getElementById("btn-ccw-15");
+  const btnCcw1 = document.getElementById("btn-ccw-1");
+  const btnCw1 = document.getElementById("btn-cw-1");
+  const btnCw15 = document.getElementById("btn-cw-15");
+  const btnRepair = document.getElementById("btn-repair");
+  const tabBtns = [
+    document.getElementById("tab-0"),
+    document.getElementById("tab-1"),
+    document.getElementById("tab-2"),
+  ];
+  const compassBezelEl = document.getElementById("compass-bezel");
+  const compassNeedleEl = document.getElementById("compass-needle");
+  const compassTargetMarkerEl = document.getElementById("compass-target-marker");
+  const compassTicksEl = document.getElementById("compass-ticks");
+  const compassAzimuthEl = document.getElementById("compass-azimuth");
   const controlsHintEl = document.getElementById("controls-hint");
 
   const overlayEl = document.getElementById("phase-overlay");
   const overlayKickerEl = document.getElementById("overlay-kicker");
   const overlayTitleEl = document.getElementById("overlay-title");
   const overlayTimeEl = document.getElementById("overlay-time");
-  const overlayBatEl = document.getElementById("overlay-bat");
+  const overlayBridgesEl = document.getElementById("overlay-bridges");
   const btnNextPhase = document.getElementById("btn-next-phase");
   const btnRestart = document.getElementById("btn-restart");
   const btnSound = document.getElementById("btn-sound");
   const soundWave1 = document.getElementById("sound-wave-1");
   const soundWave2 = document.getElementById("sound-wave-2");
 
-  // 4 High-speed island navigation phases
+  // Compass degree ticks
+  for (let deg = 0; deg < 360; deg += 5) {
+    const isMajor = deg % 30 === 0;
+    const isCardinal = deg % 90 === 0;
+    const rad = ((deg - 90) * Math.PI) / 180;
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", (100 + Math.cos(rad) * (isCardinal ? 70 : isMajor ? 74 : 78)).toFixed(2));
+    line.setAttribute("y1", (100 + Math.sin(rad) * (isCardinal ? 70 : isMajor ? 74 : 78)).toFixed(2));
+    line.setAttribute("x2", (100 + Math.cos(rad) * 83).toFixed(2));
+    line.setAttribute("y2", (100 + Math.sin(rad) * 83).toFixed(2));
+    line.setAttribute("stroke", isCardinal ? "#b83226" : "#4a3619");
+    line.setAttribute("stroke-width", isMajor ? "2" : "1");
+    line.setAttribute("opacity", isMajor ? "0.9" : "0.45");
+    compassTicksEl.appendChild(line);
+  }
+
+  // 4 Phases: 3 islands connected by 3 broken laser bridges + moving obstacles
   const PHASES = [
     {
-      name: "Emerald Sprint",
-      timeLimit: 32,
-      start: { x: 0.1, y: 0.52 },
-      finish: { x: 0.9, y: 0.48 },
-      checkpoints: [
-        { x: 0.32, y: 0.28 },
-        { x: 0.56, y: 0.72 },
-        { x: 0.76, y: 0.28 },
+      name: "Tri-Island Relay",
+      islands: [
+        { label: "A", x: 0.24, y: 0.62, r: 58 },
+        { label: "B", x: 0.5, y: 0.23, r: 58 },
+        { label: "C", x: 0.76, y: 0.62, r: 58 },
       ],
-      stations: [
-        { x: 0.46, y: 0.48, r: 44 },
-      ],
-      obstacles: [
-        { x: 0.26, y: 0.58, r: 42 },
-        { x: 0.44, y: 0.24, r: 36 },
-        { x: 0.64, y: 0.44, r: 44 },
-        { x: 0.78, y: 0.66, r: 38 },
-      ],
+      obstacleSpeed: 0.9,
+      obstacleSize: 22,
     },
     {
-      name: "Reef Gauntlet",
-      timeLimit: 30,
-      start: { x: 0.09, y: 0.72 },
-      finish: { x: 0.91, y: 0.26 },
-      checkpoints: [
-        { x: 0.28, y: 0.24 },
-        { x: 0.52, y: 0.68 },
-        { x: 0.74, y: 0.3 },
+      name: "Skewed Triangle",
+      islands: [
+        { label: "A", x: 0.2, y: 0.52, r: 54 },
+        { label: "B", x: 0.56, y: 0.22, r: 54 },
+        { label: "C", x: 0.8, y: 0.66, r: 54 },
       ],
-      stations: [
-        { x: 0.38, y: 0.48, r: 42 },
-        { x: 0.68, y: 0.62, r: 40 },
-      ],
-      obstacles: [
-        { x: 0.22, y: 0.48, r: 40 },
-        { x: 0.44, y: 0.24, r: 38 },
-        { x: 0.54, y: 0.44, r: 42 },
-        { x: 0.64, y: 0.24, r: 34 },
-        { x: 0.82, y: 0.54, r: 42 },
-      ],
+      obstacleSpeed: 1.25,
+      obstacleSize: 23,
     },
     {
-      name: "Atoll Blitz",
-      timeLimit: 28,
-      start: { x: 0.1, y: 0.26 },
-      finish: { x: 0.9, y: 0.72 },
-      checkpoints: [
-        { x: 0.24, y: 0.74 },
-        { x: 0.54, y: 0.24 },
-        { x: 0.8, y: 0.3 },
+      name: "Tempest Span",
+      islands: [
+        { label: "A", x: 0.22, y: 0.28, r: 52 },
+        { label: "B", x: 0.78, y: 0.28, r: 52 },
+        { label: "C", x: 0.5, y: 0.68, r: 54 },
       ],
-      stations: [
-        { x: 0.52, y: 0.56, r: 42 },
-      ],
-      obstacles: [
-        { x: 0.24, y: 0.48, r: 40 },
-        { x: 0.38, y: 0.28, r: 40 },
-        { x: 0.42, y: 0.72, r: 36 },
-        { x: 0.66, y: 0.36, r: 42 },
-        { x: 0.72, y: 0.7, r: 38 },
-      ],
+      obstacleSpeed: 1.55,
+      obstacleSize: 24,
     },
     {
-      name: "Tempest Run",
-      timeLimit: 26,
-      start: { x: 0.09, y: 0.5 },
-      finish: { x: 0.91, y: 0.5 },
-      checkpoints: [
-        { x: 0.3, y: 0.22 },
-        { x: 0.52, y: 0.78 },
-        { x: 0.72, y: 0.22 },
+      name: "Sovereign Mesh",
+      islands: [
+        { label: "A", x: 0.2, y: 0.64, r: 52 },
+        { label: "B", x: 0.44, y: 0.2, r: 50 },
+        { label: "C", x: 0.82, y: 0.54, r: 52 },
       ],
-      stations: [
-        { x: 0.32, y: 0.52, r: 38 },
-        { x: 0.72, y: 0.52, r: 38 },
-      ],
-      obstacles: [
-        { x: 0.2, y: 0.32, r: 34 },
-        { x: 0.44, y: 0.34, r: 42 },
-        { x: 0.44, y: 0.64, r: 36 },
-        { x: 0.6, y: 0.48, r: 44 },
-        { x: 0.8, y: 0.36, r: 34 },
-        { x: 0.8, y: 0.66, r: 34 },
-      ],
+      obstacleSpeed: 1.9,
+      obstacleSize: 24,
     },
   ];
+
+  const ALIGN_TOLERANCE = 4; // degrees
 
   // Audio
   let soundEnabled = true;
@@ -126,7 +111,7 @@
     }
     if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
   }
-  function playTone(freqs, dur = 0.22, type = "triangle") {
+  function playTone(freqs, dur = 0.28) {
     if (!soundEnabled) return;
     ensureAudio();
     if (!audioCtx) return;
@@ -134,34 +119,29 @@
     freqs.forEach((f, i) => {
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(f, now + i * 0.06);
-      gain.gain.setValueAtTime(0.0001, now + i * 0.06);
-      gain.gain.exponentialRampToValueAtTime(0.11, now + i * 0.06 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.06 + dur);
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(f, now + i * 0.08);
+      gain.gain.setValueAtTime(0.0001, now + i * 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.13, now + i * 0.08 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + dur);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
-      osc.start(now + i * 0.06);
-      osc.stop(now + i * 0.06 + dur + 0.04);
+      osc.start(now + i * 0.08);
+      osc.stop(now + i * 0.08 + dur + 0.05);
     });
   }
 
   // State
   let currentPhaseIndex = 0;
   let phase = PHASES[0];
-  let checkpoints = [];
-  let battery = 100;
-  let timeLeft = 32;
-  let dashTimer = 0;
-  let dashCooldown = 0;
-  let status = "playing"; // "playing" | "won" | "failed"
+  let bridges = []; // { from, to, repaired, phaseOffset }
+  let activeIndex = 0;
+  let azimuth = 0;
+  let phaseComplete = false;
+  let elapsedTime = 0;
   let worldTime = 0;
-  let hasMoved = false;
+  let hasInteracted = false;
   let particles = [];
-  let trail = [];
-
-  const player = { x: 0.1, y: 0.5, vx: 0, vy: 0, angle: 0 };
-  const input = { up: false, down: false, left: false, right: false };
 
   let width = 1280;
   let height = 720;
@@ -176,132 +156,137 @@
   window.addEventListener("resize", resize);
   resize();
 
-  function toScreen(pt) { return { x: pt.x * width, y: pt.y * height }; }
+  function normDeg(d) { return ((Math.round(d) % 360) + 360) % 360; }
+  function shortestDiff(a, b) { return Math.abs(((b - a + 540) % 360) - 180); }
+  function degToCardinal(d) {
+    return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(d / 45) % 8];
+  }
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+  function islPos(idx) {
+    const isl = phase.islands[idx];
+    return { x: isl.x * width, y: isl.y * height, r: isl.r };
+  }
+  function bridgeBearing(b) {
+    const p1 = islPos(b.from);
+    const p2 = islPos(b.to);
+    const rad = Math.atan2(p2.x - p1.x, -(p2.y - p1.y));
+    return ((rad * 180) / Math.PI + 360) % 360;
+  }
+  function obstaclePos(b) {
+    const p1 = islPos(b.from);
+    const p2 = islPos(b.to);
+    const mx = (p1.x + p2.x) * 0.5;
+    const my = (p1.y + p2.y) * 0.5;
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    const swing = Math.sin(worldTime * phase.obstacleSpeed + b.phaseOffset) * 58;
+    return { x: mx + nx * swing, y: my + ny * swing, swing };
+  }
+  function isBridgeBlocked(b) {
+    return Math.abs(obstaclePos(b).swing) < phase.obstacleSize + 8;
+  }
 
   function loadPhase(index) {
     currentPhaseIndex = index % PHASES.length;
     phase = PHASES[currentPhaseIndex];
-    checkpoints = phase.checkpoints.map((c, i) => ({ ...c, label: `CP ${i + 1}`, reached: false }));
-    player.x = phase.start.x;
-    player.y = phase.start.y;
-    player.vx = 0;
-    player.vy = 0;
-    player.angle = 0;
-    battery = 100;
-    timeLeft = phase.timeLimit;
-    dashTimer = 0;
-    dashCooldown = 0;
-    status = "playing";
+    bridges = [
+      { from: 0, to: 1, label: "A → B", repaired: false, phaseOffset: 0 },
+      { from: 1, to: 2, label: "B → C", repaired: false, phaseOffset: 2.1 },
+      { from: 2, to: 0, label: "C → A", repaired: false, phaseOffset: 4.2 },
+    ];
+    activeIndex = 0;
+    azimuth = 0;
+    phaseComplete = false;
+    elapsedTime = 0;
     particles = [];
-    trail = [];
 
     phaseLabelEl.textContent = `PHASE ${currentPhaseIndex + 1} OF ${PHASES.length}`;
     phaseNameEl.textContent = phase.name;
     overlayEl.classList.add("hidden");
-    syncUI(false);
   }
 
-  function spawnBurst(x, y, color, count = 20) {
-    for (let i = 0; i < count; i++) {
+  function setAzimuth(deg) {
+    if (phaseComplete) return;
+    if (!hasInteracted) {
+      hasInteracted = true;
+      controlsHintEl.classList.add("hidden");
+    }
+    azimuth = normDeg(deg);
+    azimuthSlider.value = String(azimuth);
+  }
+
+  function spawnBurst(x, y, color) {
+    for (let i = 0; i < 28; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 60 + Math.random() * 170;
+      const spd = 60 + Math.random() * 150;
       particles.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, size: 2.5 + Math.random() * 4, life: 1, color });
     }
   }
 
-  function triggerDash() {
-    if (status !== "playing") return;
-    if (dashCooldown > 0 || battery < 22) return;
-    battery = Math.max(0, battery - 22);
-    dashTimer = 0.28;
-    dashCooldown = 0.45;
-    playTone([320, 640], 0.16, "sawtooth");
-    const ps = toScreen(player);
-    spawnBurst(ps.x, ps.y, "#45f3ff", 16);
-  }
-
-  function syncUI(isCharging) {
-    const reached = checkpoints.filter((c) => c.reached).length;
-    hudCpEl.textContent = `${reached} / ${checkpoints.length}`;
-    hudTimerEl.textContent = `${Math.max(0, timeLeft).toFixed(1)}s`;
-    timerPillEl.classList.toggle("urgent", timeLeft <= 8);
-
-    batPctEl.textContent = `${Math.round(battery)}%`;
-    batFillEl.style.width = `${Math.max(0, Math.min(100, battery))}%`;
-    batFillEl.classList.toggle("low", battery < 25);
-
-    if (isCharging) {
-      batStateEl.textContent = "RECHARGING +";
-      batStateEl.className = "bat-state charging";
-    } else if (dashTimer > 0) {
-      batStateEl.textContent = "DASHING!";
-      batStateEl.className = "bat-state charging";
-    } else {
-      batStateEl.textContent = battery < 22 ? "LOW POWER" : "READY";
-      batStateEl.className = "bat-state";
+  function tryRepair() {
+    if (phaseComplete) { loadPhase(currentPhaseIndex + 1); return; }
+    const b = bridges[activeIndex];
+    if (!b || b.repaired) return;
+    const bearing = bridgeBearing(b);
+    const blocked = isBridgeBlocked(b);
+    if (blocked) {
+      playTone([180, 130], 0.2);
+      return;
     }
+    if (shortestDiff(azimuth, bearing) <= ALIGN_TOLERANCE) {
+      b.repaired = true;
+      const p1 = islPos(b.from);
+      const p2 = islPos(b.to);
+      spawnBurst((p1.x + p2.x) / 2, (p1.y + p2.y) / 2, "#45f3ff");
 
-    btnDash.classList.toggle("dashing", dashTimer > 0);
-    btnDash.classList.toggle("disabled", battery < 22 || dashCooldown > 0);
-  }
-
-  // Controls
-  const KEY_MAP = {
-    ArrowUp: "up", KeyW: "up",
-    ArrowDown: "down", KeyS: "down",
-    ArrowLeft: "left", KeyA: "left",
-    ArrowRight: "right", KeyD: "right",
-  };
-  const dirBtns = {
-    up: document.querySelector('.dir-btn[data-dir="up"]'),
-    down: document.querySelector('.dir-btn[data-dir="down"]'),
-    left: document.querySelector('.dir-btn[data-dir="left"]'),
-    right: document.querySelector('.dir-btn[data-dir="right"]'),
-  };
-
-  function setDir(dir, active) {
-    input[dir] = active;
-    if (dirBtns[dir]) dirBtns[dir].classList.toggle("active", active);
-    if (active && !hasMoved) {
-      hasMoved = true;
-      controlsHintEl.classList.add("hidden");
+      const done = bridges.filter((x) => x.repaired).length;
+      if (done === bridges.length) {
+        phaseComplete = true;
+        playTone([523.25, 659.25, 783.99, 1046.5], 0.5);
+        const isLast = currentPhaseIndex === PHASES.length - 1;
+        overlayKickerEl.textContent = isLast ? "ALL PHASES COMPLETE" : `PHASE ${currentPhaseIndex + 1} COMPLETE`;
+        overlayTitleEl.textContent = isLast ? "Network Restored!" : "All Platforms Reconnected!";
+        overlayTimeEl.textContent = formatTime(elapsedTime);
+        overlayBridgesEl.textContent = "3 / 3";
+        btnNextPhase.textContent = isLast ? "Play Again" : "Next Phase";
+        setTimeout(() => overlayEl.classList.remove("hidden"), 400);
+      } else {
+        playTone([523.25, 659.25], 0.25);
+        const nextIdx = bridges.findIndex((x) => !x.repaired);
+        if (nextIdx !== -1) activeIndex = nextIdx;
+      }
     }
   }
+
+  // Events
+  azimuthSlider.addEventListener("input", () => { ensureAudio(); setAzimuth(Number(azimuthSlider.value)); });
+  btnCcw15.addEventListener("click", () => { ensureAudio(); setAzimuth(azimuth - 15); });
+  btnCcw1.addEventListener("click", () => { ensureAudio(); setAzimuth(azimuth - 1); });
+  btnCw1.addEventListener("click", () => { ensureAudio(); setAzimuth(azimuth + 1); });
+  btnCw15.addEventListener("click", () => { ensureAudio(); setAzimuth(azimuth + 15); });
+  btnRepair.addEventListener("click", () => { ensureAudio(); tryRepair(); });
+
+  tabBtns.forEach((btn, i) => {
+    btn.addEventListener("click", () => { activeIndex = i; });
+  });
 
   window.addEventListener("keydown", (e) => {
-    const dir = KEY_MAP[e.code];
-    if (dir) { e.preventDefault(); ensureAudio(); setDir(dir, true); }
-    else if (e.code === "Space" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
-      e.preventDefault();
-      if (status !== "playing") {
-        loadPhase(status === "won" ? currentPhaseIndex + 1 : currentPhaseIndex);
-      } else {
-        ensureAudio();
-        triggerDash();
-      }
-    } else if (e.code === "KeyR") loadPhase(currentPhaseIndex);
-  });
-  window.addEventListener("keyup", (e) => {
-    const dir = KEY_MAP[e.code];
-    if (dir) setDir(dir, false);
-  });
-  window.addEventListener("blur", () => {
-    ["up", "down", "left", "right"].forEach((d) => setDir(d, false));
+    if (e.code === "ArrowLeft" || e.code === "KeyA") { e.preventDefault(); ensureAudio(); setAzimuth(azimuth - (e.shiftKey ? 15 : 3)); }
+    else if (e.code === "ArrowRight" || e.code === "KeyD") { e.preventDefault(); ensureAudio(); setAzimuth(azimuth + (e.shiftKey ? 15 : 3)); }
+    else if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); ensureAudio(); tryRepair(); }
+    else if (e.code === "Tab") { e.preventDefault(); activeIndex = (activeIndex + 1) % bridges.length; }
+    else if (e.code === "KeyR" && !phaseComplete) loadPhase(currentPhaseIndex);
   });
 
-  Object.entries(dirBtns).forEach(([dir, btn]) => {
-    if (!btn) return;
-    btn.addEventListener("pointerdown", (e) => { e.preventDefault(); ensureAudio(); setDir(dir, true); });
-    btn.addEventListener("pointerup", (e) => { e.preventDefault(); setDir(dir, false); });
-    btn.addEventListener("pointerleave", (e) => { e.preventDefault(); setDir(dir, false); });
-    btn.addEventListener("pointercancel", (e) => { e.preventDefault(); setDir(dir, false); });
-  });
-
-  btnDash.addEventListener("click", () => { ensureAudio(); triggerDash(); });
   btnRestart.addEventListener("click", () => loadPhase(currentPhaseIndex));
-  btnNextPhase.addEventListener("click", () => {
-    loadPhase(status === "won" ? currentPhaseIndex + 1 : currentPhaseIndex);
-  });
+  btnNextPhase.addEventListener("click", () => loadPhase(currentPhaseIndex + 1));
   btnSound.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
     btnSound.classList.toggle("muted", !soundEnabled);
@@ -311,239 +296,191 @@
 
   function update(dt) {
     worldTime += dt;
-    let isCharging = false;
-
-    if (status === "playing") {
-      timeLeft -= dt;
-      if (dashTimer > 0) dashTimer = Math.max(0, dashTimer - dt);
-      if (dashCooldown > 0) dashCooldown = Math.max(0, dashCooldown - dt);
-
-      let ix = 0, iy = 0;
-      if (input.left) ix -= 1;
-      if (input.right) ix += 1;
-      if (input.up) iy -= 1;
-      if (input.down) iy += 1;
-
-      const moving = ix !== 0 || iy !== 0;
-      if (moving && battery > 0) {
-        const len = Math.hypot(ix, iy);
-        ix /= len; iy /= len;
-        const speed = dashTimer > 0 ? 540 : 250;
-        player.vx = ix * speed;
-        player.vy = iy * speed;
-        player.x = Math.max(0.03, Math.min(0.97, player.x + (player.vx * dt) / width));
-        player.y = Math.max(0.05, Math.min(0.95, player.y + (player.vy * dt) / height));
-        player.angle = Math.atan2(iy, ix);
-
-        // Normal movement drains battery gently
-        if (dashTimer <= 0) battery = Math.max(0, battery - 7.5 * dt);
-
-        trail.push({ x: player.x, y: player.y, life: 1, dash: dashTimer > 0 });
-        if (trail.length > 35) trail.shift();
-      } else {
-        player.vx = 0;
-        player.vy = 0;
-      }
-
-      const ps = toScreen(player);
-
-      // Island obstacle bounce collisions
-      phase.obstacles.forEach((isl) => {
-        const ip = toScreen(isl);
-        const dx = ps.x - ip.x;
-        const dy = ps.y - ip.y;
-        const dist = Math.hypot(dx, dy);
-        const minDist = isl.r + 16;
-        if (dist < minDist && dist > 0.001) {
-          const nx = dx / dist;
-          const ny = dy / dist;
-          player.x = (ip.x + nx * minDist) / width;
-          player.y = (ip.y + ny * minDist) / height;
-        }
-      });
-
-      // Recharge stations
-      phase.stations.forEach((st) => {
-        const sp = toScreen(st);
-        if (Math.hypot(ps.x - sp.x, ps.y - sp.y) <= st.r + 12) {
-          if (battery < 100) {
-            isCharging = true;
-            battery = Math.min(100, battery + 42 * dt);
-          }
-        }
-      });
-
-      // Checkpoints
-      checkpoints.forEach((cp) => {
-        if (cp.reached) return;
-        const cpPos = toScreen(cp);
-        if (Math.hypot(ps.x - cpPos.x, ps.y - cpPos.y) <= 32) {
-          cp.reached = true;
-          spawnBurst(cpPos.x, cpPos.y, "#6df5c8", 22);
-          playTone([523.25, 659.25], 0.22);
-        }
-      });
-
-      // Finish check
-      const fp = toScreen(phase.finish);
-      const allCp = checkpoints.every((c) => c.reached);
-      if (allCp && Math.hypot(ps.x - fp.x, ps.y - fp.y) <= 38) {
-        status = "won";
-        spawnBurst(fp.x, fp.y, "#ffe17d", 36);
-        playTone([523.25, 659.25, 783.99, 1046.5], 0.45);
-        const isLast = currentPhaseIndex === PHASES.length - 1;
-        overlayKickerEl.textContent = isLast ? "ALL PHASES COMPLETE" : `PHASE ${currentPhaseIndex + 1} COMPLETE`;
-        overlayTitleEl.textContent = isLast ? "Speed Champion!" : "Destination Reached!";
-        overlayTimeEl.textContent = `${timeLeft.toFixed(1)}s`;
-        overlayBatEl.textContent = `${Math.round(battery)}%`;
-        btnNextPhase.textContent = isLast ? "Play Again" : "Next Phase";
-        setTimeout(() => overlayEl.classList.remove("hidden"), 350);
-      } else if (timeLeft <= 0) {
-        status = "failed";
-        playTone([220, 150], 0.35);
-        overlayKickerEl.textContent = "TIME EXPIRED";
-        overlayTitleEl.textContent = "Out of Time!";
-        overlayTimeEl.textContent = "0.0s";
-        overlayBatEl.textContent = `${Math.round(battery)}%`;
-        btnNextPhase.textContent = "Retry Phase";
-        setTimeout(() => overlayEl.classList.remove("hidden"), 250);
-      }
-
-      syncUI(isCharging);
-    }
-
-    for (let i = trail.length - 1; i >= 0; i--) {
-      trail[i].life -= dt * 2.2;
-      if (trail[i].life <= 0) trail.splice(i, 1);
-    }
+    if (!phaseComplete) elapsedTime += dt;
 
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx * dt; p.y += p.vy * dt;
-      p.vx *= 0.94; p.vy *= 0.94;
-      p.life -= dt * 1.1;
+      p.vx *= 0.95; p.vy *= 0.95;
+      p.life -= dt * 1;
       if (p.life <= 0) particles.splice(i, 1);
     }
+
+    const b = bridges[activeIndex];
+    const doneCount = bridges.filter((x) => x.repaired).length;
+    hudBridgesEl.textContent = `${doneCount} / 3`;
+    hudTimeEl.textContent = formatTime(elapsedTime);
+    compassNeedleEl.setAttribute("transform", `translate(100,100) rotate(${azimuth})`);
+    compassAzimuthEl.textContent = `${String(azimuth).padStart(3, "0")}° ${degToCardinal(azimuth)}`;
+
+    if (b) {
+      const targetDeg = Math.round(bridgeBearing(b));
+      hudBearingEl.textContent = `${String(targetDeg).padStart(3, "0")}°`;
+      compassTargetMarkerEl.setAttribute("transform", `translate(100,100) rotate(${targetDeg})`);
+
+      const diff = Math.round(shortestDiff(azimuth, targetDeg));
+      const blocked = isBridgeBlocked(b);
+      const ready = !b.repaired && diff <= ALIGN_TOLERANCE && !blocked;
+
+      compassBezelEl.classList.toggle("aligned", ready);
+      compassBezelEl.classList.toggle("blocked", !b.repaired && blocked);
+
+      if (b.repaired) {
+        panelStatusEl.textContent = "REPAIRED";
+        panelStatusEl.className = "panel-status aligned";
+        btnRepair.disabled = true;
+        btnRepair.className = "repair-btn";
+        btnRepair.textContent = "Connected ✓";
+      } else if (blocked) {
+        panelStatusEl.textContent = "OBSTACLE";
+        panelStatusEl.className = "panel-status blocked";
+        btnRepair.disabled = true;
+        btnRepair.className = "repair-btn blocked";
+        btnRepair.textContent = "Path Blocked";
+      } else if (ready) {
+        panelStatusEl.textContent = "CLEAR · ALIGNED";
+        panelStatusEl.className = "panel-status aligned";
+        btnRepair.disabled = false;
+        btnRepair.className = "repair-btn ready";
+        btnRepair.textContent = "Repair Bridge!";
+      } else {
+        panelStatusEl.textContent = `Δ ${diff}°`;
+        panelStatusEl.className = "panel-status";
+        btnRepair.disabled = true;
+        btnRepair.className = "repair-btn";
+        btnRepair.textContent = "Align Beam";
+      }
+    }
+
+    bridges.forEach((item, i) => {
+      tabBtns[i].classList.toggle("active", i === activeIndex);
+      tabBtns[i].classList.toggle("repaired", item.repaired);
+      tabBtns[i].textContent = item.repaired ? `${item.label} ✓` : item.label;
+    });
   }
 
   function render() {
-    const grad = ctx.createRadialGradient(width * 0.5, height * 0.5, 60, width * 0.5, height * 0.5, Math.max(width, height) * 0.76);
-    grad.addColorStop(0, "#177b96");
-    grad.addColorStop(0.6, "#0e4d66");
-    grad.addColorStop(1, "#062333");
+    const grad = ctx.createRadialGradient(width * 0.5, height * 0.45, 60, width * 0.5, height * 0.5, Math.max(width, height) * 0.78);
+    grad.addColorStop(0, "#156e88");
+    grad.addColorStop(0.6, "#0d465e");
+    grad.addColorStop(1, "#062130");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle grid
-    ctx.strokeStyle = "rgba(218, 244, 250, 0.06)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = 0; x < width; x += 100) { ctx.moveTo(x, 0); ctx.lineTo(x, height); }
-    for (let y = 0; y < height; y += 100) { ctx.moveTo(0, y); ctx.lineTo(width, y); }
-    ctx.stroke();
+    // Draw broken & repaired laser bridges
+    bridges.forEach((b, i) => {
+      const p1 = islPos(b.from);
+      const p2 = islPos(b.to);
+      const isAct = i === activeIndex;
 
-    // Recharge stations
-    phase.stations.forEach((st) => {
-      const p = toScreen(st);
-      const pulse = (worldTime * 0.9) % 1;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, st.r * (0.7 + pulse * 0.5), 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(109, 245, 200, ${(1 - pulse) * 0.65})`;
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
+      if (b.repaired) {
+        ctx.save();
+        ctx.shadowColor = "#45f3ff";
+        ctx.shadowBlur = 16;
+        ctx.strokeStyle = "#45f3ff";
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
 
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, st.r, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(32, 201, 151, 0.18)";
-      ctx.fill();
-      ctx.strokeStyle = "#6df5c8";
-      ctx.lineWidth = 2;
-      ctx.stroke();
+        ctx.strokeStyle = "#eaffff";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        // Broken dashed channel
+        ctx.save();
+        ctx.setLineDash([8, 12]);
+        ctx.strokeStyle = isAct ? "rgba(244, 216, 140, 0.45)" : "rgba(255, 255, 255, 0.16)";
+        ctx.lineWidth = isAct ? 3 : 2;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+        ctx.restore();
 
-      ctx.font = "800 10px 'Segoe UI', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#b7ffea";
-      ctx.fillText("⚡ CHARGE", p.x, p.y + 4);
+        // Moving obstacle on broken bridge
+        const op = obstaclePos(b);
+        ctx.beginPath();
+        ctx.arc(op.x, op.y, phase.obstacleSize, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 92, 92, 0.26)";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#ff5c5c";
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(op.x, op.y, 7, 0, Math.PI * 2);
+        ctx.fillStyle = "#ff9c9c";
+        ctx.fill();
+      }
     });
 
-    // Island Obstacles
-    phase.obstacles.forEach((isl) => {
-      const p = toScreen(isl);
+    // Live aiming laser beam from the active bridge's origin island
+    const active = bridges[activeIndex];
+    if (active && !active.repaired) {
+      const p1 = islPos(active.from);
+      const rad = ((azimuth - 90) * Math.PI) / 180;
+      const len = Math.max(width, height) * 0.55;
+      const blocked = isBridgeBlocked(active);
+      const aligned = shortestDiff(azimuth, bridgeBearing(active)) <= ALIGN_TOLERANCE;
+      ctx.save();
+      ctx.strokeStyle = blocked
+        ? "rgba(255, 92, 92, 0.78)"
+        : aligned
+        ? "rgba(109, 245, 200, 0.9)"
+        : "rgba(69, 243, 255, 0.5)";
+      ctx.lineWidth = aligned ? 3.5 : 2;
+      ctx.setLineDash([12, 8]);
+      ctx.lineDashOffset = -worldTime * 42;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, isl.r + 10, 0, Math.PI * 2);
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p1.x + Math.cos(rad) * len, p1.y + Math.sin(rad) * len);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Three Islands
+    phase.islands.forEach((isl) => {
+      const p = { x: isl.x * width, y: isl.y * height, r: isl.r };
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r + 12, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(77, 206, 212, 0.2)";
       ctx.fill();
+
       ctx.beginPath();
-      ctx.arc(p.x, p.y, isl.r, 0, Math.PI * 2);
+      ctx.arc(p.x + 5, p.y + 7, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(4, 24, 34, 0.35)";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fillStyle = "#e8d2a2";
       ctx.fill();
+
       ctx.beginPath();
-      ctx.arc(p.x, p.y, isl.r * 0.76, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, p.r * 0.76, 0, Math.PI * 2);
       ctx.fillStyle = "#4d8f52";
       ctx.fill();
-    });
 
-    // Checkpoints
-    checkpoints.forEach((cp) => {
-      const p = toScreen(cp);
+      // Connection hub center
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 22 + Math.sin(worldTime * 3.5) * 3, 0, Math.PI * 2);
-      ctx.fillStyle = cp.reached ? "rgba(32, 201, 151, 0.28)" : "rgba(244, 216, 140, 0.2)";
+      ctx.arc(p.x, p.y, 16, 0, Math.PI * 2);
+      ctx.fillStyle = "#163b4c";
       ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = cp.reached ? "#6df5c8" : "#f4d88c";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#f4d88c";
       ctx.stroke();
-      ctx.font = "800 11px 'Segoe UI', sans-serif";
+
+      ctx.font = "800 13px 'Segoe UI', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillStyle = cp.reached ? "#6df5c8" : "#fff8e8";
-      ctx.fillText(cp.reached ? "✓" : cp.label, p.x, p.y);
+      ctx.fillStyle = "#fff8e8";
+      ctx.fillText(isl.label, p.x, p.y);
     });
-
-    // Finish beacon
-    const fp = toScreen(phase.finish);
-    const unlocked = checkpoints.every((c) => c.reached);
-    ctx.beginPath();
-    ctx.arc(fp.x, fp.y, 30 + Math.sin(worldTime * 4) * 4, 0, Math.PI * 2);
-    ctx.fillStyle = unlocked ? "rgba(255, 225, 125, 0.32)" : "rgba(255, 255, 255, 0.1)";
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = unlocked ? "#ffe17d" : "rgba(255,255,255,0.4)";
-    ctx.stroke();
-    ctx.font = "800 10px 'Segoe UI', sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = unlocked ? "#ffe17d" : "#cbd5e1";
-    ctx.fillText("FINISH", fp.x, fp.y);
-
-    // Dash / wake trail
-    trail.forEach((t) => {
-      const p = toScreen(t);
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, t.dash ? 9 * t.life : 5 * t.life, 0, Math.PI * 2);
-      ctx.fillStyle = t.dash
-        ? `rgba(69, 243, 255, ${(t.life * 0.65).toFixed(2)})`
-        : `rgba(225, 250, 255, ${(t.life * 0.35).toFixed(2)})`;
-      ctx.fill();
-    });
-
-    // Player craft
-    const ps = toScreen(player);
-    ctx.save();
-    ctx.translate(ps.x, ps.y);
-    ctx.rotate(player.angle);
-    ctx.fillStyle = dashTimer > 0 ? "#45f3ff" : "#ffe17d";
-    ctx.strokeStyle = "#0b2a3b";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(18, 0);
-    ctx.lineTo(-12, 11);
-    ctx.lineTo(-7, 0);
-    ctx.lineTo(-12, -11);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
 
     // Particles
     for (const p of particles) {

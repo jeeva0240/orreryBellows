@@ -3,96 +3,156 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Azimuth — High-Speed Island Dash</title>
+  <title>Azimuth — Laser Bridge Repair</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="game-root">
-    <canvas id="game-canvas"></canvas>
+    <canvas id="scene-canvas"></canvas>
 
     <div class="vignette" aria-hidden="true"></div>
 
-    <!-- Top-Left Phase & Stats HUD -->
+    <!-- Top-Left Phase & Progress HUD -->
     <header class="hud-top-left">
       <div class="brand-badge">
         <span class="phase-label" id="phase-label">PHASE 1 OF 4</span>
-        <h1 class="phase-name" id="phase-name">Emerald Sprint</h1>
+        <h1 class="phase-name" id="phase-name">Tri-Island Relay</h1>
       </div>
       <div class="stats-row">
         <div class="stat-pill">
-          <span class="stat-key">CHECKPOINTS</span>
-          <span class="stat-val" id="hud-cp">0 / 3</span>
+          <span class="stat-key">BRIDGES</span>
+          <span class="stat-val" id="hud-bridges">0 / 3</span>
         </div>
-        <div class="stat-pill timer-pill" id="timer-pill">
-          <span class="stat-key">TIME LEFT</span>
-          <span class="stat-val" id="hud-timer">35.0s</span>
+        <div class="stat-pill">
+          <span class="stat-key">TARGET</span>
+          <span class="stat-val target-val" id="hud-bearing">000°</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-key">TIME</span>
+          <span class="stat-val" id="hud-time">00:00</span>
         </div>
       </div>
     </header>
 
-    <!-- Top-Right Battery Bar & Actions -->
+    <!-- Top-Right Action Controls -->
     <div class="hud-top-right">
-      <div class="battery-card" aria-label="Battery Energy">
-        <div class="bat-top">
-          <span class="bat-label">BATTERY</span>
-          <span class="bat-pct" id="bat-pct">100%</span>
-        </div>
-        <div class="bat-track">
-          <div class="bat-fill" id="bat-fill" style="width: 100%"></div>
-        </div>
-        <span class="bat-state" id="bat-state">READY</span>
-      </div>
-
       <button id="btn-sound" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">
-        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
           <path id="sound-wave-1" d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
           <path id="sound-wave-2" d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
         </svg>
       </button>
       <button id="btn-restart" class="icon-btn" title="Restart Phase (R)" aria-label="Restart Phase">
-        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="23 4 23 10 17 10"></polyline>
           <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
         </svg>
       </button>
     </div>
 
-    <!-- Bottom-Left: Four Directional Controls -->
-    <div class="controls-pad" aria-label="Directional Controls">
-      <button class="dir-btn dir-up" data-dir="up" aria-label="Move North">▲</button>
-      <button class="dir-btn dir-left" data-dir="left" aria-label="Move West">◄</button>
-      <div class="dir-center" aria-hidden="true"><span></span></div>
-      <button class="dir-btn dir-right" data-dir="right" aria-label="Move East">►</button>
-      <button class="dir-btn dir-down" data-dir="down" aria-label="Move South">▼</button>
-    </div>
+    <!-- Bottom-Left: Bridge Selection & Compass Alignment -->
+    <section class="repair-panel" aria-label="Laser Bridge Repair Controls">
+      <div class="panel-header">
+        <span class="panel-title">LASER BRIDGE REPAIR</span>
+        <span class="panel-status" id="panel-status">Δ 0°</span>
+      </div>
 
-    <!-- Bottom-Right: Dash Control -->
-    <div class="dash-dock">
-      <button class="dash-btn" id="btn-dash">
-        <span class="dash-title">DASH</span>
-        <span class="dash-sub">SHIFT / SPACE · −22% BAT</span>
-      </button>
+      <div class="bridge-tabs">
+        <button class="bridge-tab active" id="tab-0" data-index="0">A → B</button>
+        <button class="bridge-tab" id="tab-1" data-index="1">B → C</button>
+        <button class="bridge-tab" id="tab-2" data-index="2">C → A</button>
+      </div>
+
+      <div class="slider-row">
+        <input
+          type="range"
+          id="azimuth-slider"
+          min="0"
+          max="359"
+          step="1"
+          value="0"
+          aria-label="Bridge Azimuth Angle"
+        />
+      </div>
+
+      <div class="controls-row">
+        <div class="angle-buttons">
+          <button class="angle-btn" id="btn-ccw-15" title="Rotate -15°">−15°</button>
+          <button class="angle-btn" id="btn-ccw-1" title="Rotate -1°">−1°</button>
+          <button class="angle-btn" id="btn-cw-1" title="Rotate +1°">+1°</button>
+          <button class="angle-btn" id="btn-cw-15" title="Rotate +15°">+15°</button>
+        </div>
+        <button class="repair-btn" id="btn-repair" disabled>Align Beam</button>
+      </div>
+    </section>
+
+    <!-- Bottom-Right Brass Compass -->
+    <div class="compass-widget" aria-label="Alignment Compass">
+      <div class="compass-bezel" id="compass-bezel">
+        <svg id="compass-svg" viewBox="0 0 200 200" width="168" height="168">
+          <defs>
+            <radialGradient id="compass-dial" cx="50%" cy="45%" r="55%">
+              <stop offset="0%" stop-color="#f8f1df" />
+              <stop offset="72%" stop-color="#e9dcbe" />
+              <stop offset="100%" stop-color="#cdb88d" />
+            </radialGradient>
+            <linearGradient id="brass-ring" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f4d88c" />
+              <stop offset="40%" stop-color="#b98a3b" />
+              <stop offset="75%" stop-color="#e5c16c" />
+              <stop offset="100%" stop-color="#7c561e" />
+            </linearGradient>
+          </defs>
+
+          <circle cx="100" cy="100" r="96" fill="url(#brass-ring)" stroke="#5c3f14" stroke-width="2" />
+          <circle cx="100" cy="100" r="85" fill="url(#compass-dial)" stroke="#7c561e" stroke-width="2" />
+          <circle cx="100" cy="100" r="66" fill="none" stroke="rgba(92,63,20,0.22)" stroke-width="1" stroke-dasharray="3 3" />
+          <g id="compass-ticks"></g>
+
+          <text x="100" y="34" text-anchor="middle" class="compass-cardinal compass-n">N</text>
+          <text x="169" y="106" text-anchor="middle" class="compass-cardinal">E</text>
+          <text x="100" y="177" text-anchor="middle" class="compass-cardinal">S</text>
+          <text x="31" y="106" text-anchor="middle" class="compass-cardinal">W</text>
+
+          <g id="compass-target-marker" transform="translate(100,100) rotate(0)">
+            <polygon points="0,-84 -7,-69 7,-69" fill="#18a37f" stroke="#0c5240" stroke-width="1" />
+            <line x1="0" y1="-69" x2="0" y2="-52" stroke="#18a37f" stroke-width="2" stroke-dasharray="3 3" />
+          </g>
+
+          <g id="compass-needle" transform="translate(100,100) rotate(0)">
+            <polygon points="0,-64 8,0 0,6 -8,0" fill="#d14234" stroke="#6e1d15" stroke-width="1" />
+            <polygon points="0,50 6,0 0,-6 -6,0" fill="#2c3e50" stroke="#18232d" stroke-width="1" />
+            <circle cx="0" cy="-48" r="3" fill="#ffe17d" />
+          </g>
+
+          <circle cx="100" cy="100" r="8" fill="url(#brass-ring)" stroke="#5c3f14" stroke-width="1.5" />
+          <circle cx="100" cy="100" r="3" fill="#fff5d6" />
+        </svg>
+      </div>
+      <div class="compass-readout">
+        <span id="compass-azimuth">000° N</span>
+      </div>
     </div>
 
     <!-- Brief Hint -->
     <div id="controls-hint" class="controls-hint">
-      <strong>WASD / Arrows</strong> to steer · <strong>Space / Shift</strong> to <strong>Dash</strong> · Clear all checkpoints &amp; reach the <strong>FINISH</strong> before time runs out!
+      Select each broken bridge (<strong>A→B</strong>, <strong>B→C</strong>, <strong>C→A</strong>), align the compass, and press <strong>Space</strong> when clear of moving obstacles
     </div>
 
-    <!-- Phase Complete / Failed Overlay -->
+    <!-- Phase Complete Overlay -->
     <div id="phase-overlay" class="overlay hidden" role="dialog" aria-modal="true">
       <div class="overlay-card">
         <p class="overlay-kicker" id="overlay-kicker">PHASE COMPLETE</p>
-        <h2 class="overlay-title" id="overlay-title">Destination Reached!</h2>
+        <h2 class="overlay-title" id="overlay-title">All Platforms Reconnected!</h2>
         <div class="overlay-stats">
           <div class="overlay-stat">
-            <span class="overlay-stat-label">Time Left</span>
-            <span class="overlay-stat-value" id="overlay-time">12.4s</span>
+            <span class="overlay-stat-label">Time</span>
+            <span class="overlay-stat-value" id="overlay-time">00:18</span>
           </div>
           <div class="overlay-stat">
-            <span class="overlay-stat-label">Battery Left</span>
-            <span class="overlay-stat-value" id="overlay-bat">58%</span>
+            <span class="overlay-stat-label">Bridges</span>
+            <span class="overlay-stat-value" id="overlay-bridges">3 / 3</span>
           </div>
         </div>
         <button id="btn-next-phase" class="primary-btn">Next Phase</button>
