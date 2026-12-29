@@ -1,108 +1,46 @@
 (() => {
   "use strict";
 
-  const canvas = document.getElementById("ocean-canvas");
+  const canvas = document.getElementById("scene-canvas");
   const ctx = canvas.getContext("2d");
 
   // HUD elements
   const phaseLabelEl = document.getElementById("phase-label");
   const phaseNameEl = document.getElementById("phase-name");
-  const hudMatchedEl = document.getElementById("hud-matched");
+  const hudStatusEl = document.getElementById("hud-status");
   const hudTargetEl = document.getElementById("hud-target");
   const hudTimeEl = document.getElementById("hud-time");
-  const azimuthDiffEl = document.getElementById("azimuth-diff");
-  const compassAzimuthEl = document.getElementById("compass-azimuth");
-  const compassBezelEl = document.getElementById("compass-bezel");
-  const compassNeedleEl = document.getElementById("compass-needle");
-  const compassTargetMarkerEl = document.getElementById("compass-target-marker");
-  const compassTicksEl = document.getElementById("compass-ticks");
+  const scopeAngleEl = document.getElementById("scope-angle");
+  const scopeDiffEl = document.getElementById("scope-diff");
+  const scopeSlider = document.getElementById("scope-slider");
+  const btnDown5 = document.getElementById("btn-down-5");
+  const btnDown05 = document.getElementById("btn-down-05");
+  const btnUp05 = document.getElementById("btn-up-05");
+  const btnUp5 = document.getElementById("btn-up-5");
+  const btnAction = document.getElementById("btn-action");
   const controlsHintEl = document.getElementById("controls-hint");
-
-  const azimuthSlider = document.getElementById("azimuth-slider");
-  const btnCcw15 = document.getElementById("btn-ccw-15");
-  const btnCcw1 = document.getElementById("btn-ccw-1");
-  const btnCw1 = document.getElementById("btn-cw-1");
-  const btnCw15 = document.getElementById("btn-cw-15");
-  const btnLock = document.getElementById("btn-lock");
-
-  const tabBtns = [
-    document.getElementById("tab-0"),
-    document.getElementById("tab-1"),
-  ];
-  const tabAngles = [
-    document.getElementById("tab-angle-0"),
-    document.getElementById("tab-angle-1"),
-  ];
 
   const overlayEl = document.getElementById("phase-overlay");
   const overlayKickerEl = document.getElementById("overlay-kicker");
   const overlayTitleEl = document.getElementById("overlay-title");
   const overlayTimeEl = document.getElementById("overlay-time");
-  const overlayMatchedEl = document.getElementById("overlay-matched");
+  const overlaySpanEl = document.getElementById("overlay-span");
   const btnNextPhase = document.getElementById("btn-next-phase");
   const btnRestart = document.getElementById("btn-restart");
   const btnSound = document.getElementById("btn-sound");
   const soundWave1 = document.getElementById("sound-wave-1");
   const soundWave2 = document.getElementById("sound-wave-2");
 
-  // Build SVG compass degree ticks
-  for (let deg = 0; deg < 360; deg += 5) {
-    const isMajor = deg % 30 === 0;
-    const isCardinal = deg % 90 === 0;
-    const rad = ((deg - 90) * Math.PI) / 180;
-    const rOuter = 83;
-    const rInner = isCardinal ? 70 : isMajor ? 74 : 78;
-    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-    line.setAttribute("x1", (100 + Math.cos(rad) * rInner).toFixed(2));
-    line.setAttribute("y1", (100 + Math.sin(rad) * rInner).toFixed(2));
-    line.setAttribute("x2", (100 + Math.cos(rad) * rOuter).toFixed(2));
-    line.setAttribute("y2", (100 + Math.sin(rad) * rOuter).toFixed(2));
-    line.setAttribute("stroke", isCardinal ? "#b83226" : "#4a3619");
-    line.setAttribute("stroke-width", isMajor ? "2" : "1");
-    line.setAttribute("opacity", isMajor ? "0.9" : "0.45");
-    compassTicksEl.appendChild(line);
-  }
-
-  // Phases: each has TWO floating islands with compass target angles
+  // Phases: two islands separated by a deep chasm with different vertical offsets
   const PHASES = [
-    {
-      name: "Twin Atolls",
-      islands: [
-        { label: "Island A", targetAngle: 45, rx: -0.24, ry: -0.05, r: 86, seed: 1.1 },
-        { label: "Island B", targetAngle: 225, rx: 0.24, ry: -0.02, r: 82, seed: 2.7 },
-      ],
-    },
-    {
-      name: "Emerald Drift",
-      islands: [
-        { label: "Island A", targetAngle: 120, rx: -0.22, ry: -0.1, r: 84, seed: 3.4 },
-        { label: "Island B", targetAngle: 315, rx: 0.23, ry: 0.02, r: 88, seed: 4.8 },
-      ],
-    },
-    {
-      name: "Sunlit Meridian",
-      islands: [
-        { label: "Island A", targetAngle: 18, rx: -0.25, ry: -0.02, r: 80, seed: 5.5 },
-        { label: "Island B", targetAngle: 195, rx: 0.22, ry: -0.08, r: 86, seed: 6.9 },
-      ],
-    },
-    {
-      name: "Coral Bearings",
-      islands: [
-        { label: "Island A", targetAngle: 78, rx: -0.2, ry: 0.02, r: 88, seed: 7.2 },
-        { label: "Island B", targetAngle: 264, rx: 0.25, ry: -0.07, r: 82, seed: 8.6 },
-      ],
-    },
-    {
-      name: "Sovereign Horizon",
-      islands: [
-        { label: "Island A", targetAngle: 147, rx: -0.24, ry: -0.06, r: 84, seed: 9.3 },
-        { label: "Island B", targetAngle: 342, rx: 0.24, ry: 0.01, r: 86, seed: 10.7 },
-      ],
-    },
+    { name: "Ironwood Chasm", leftY: 0.56, rightY: 0.56, spanLabel: "380 m" },
+    { name: "Sunspire Rift", leftY: 0.61, rightY: 0.49, spanLabel: "420 m" },
+    { name: "Basalt Gorge", leftY: 0.47, rightY: 0.63, spanLabel: "460 m" },
+    { name: "Skyline Abyss", leftY: 0.64, rightY: 0.42, spanLabel: "510 m" },
+    { name: "Sovereign Divide", leftY: 0.42, rightY: 0.66, spanLabel: "560 m" },
   ];
 
-  const TOLERANCE_DEG = 4;
+  const ALIGN_TOLERANCE = 1.2; // degrees
 
   // Audio
   let soundEnabled = true;
@@ -118,27 +56,25 @@
     }
   }
 
-  function playMatchChime() {
+  function playBuildSound() {
     if (!soundEnabled) return;
     ensureAudio();
     if (!audioCtx) return;
     const now = audioCtx.currentTime;
-    [523.25, 659.25, 783.99].forEach((freq, i) => {
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(freq, now + i * 0.08);
-      gain.gain.setValueAtTime(0.0001, now + i * 0.08);
-      gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.08 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 0.45);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now + i * 0.08);
-      osc.stop(now + i * 0.08 + 0.5);
-    });
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(180, now);
+    osc.frequency.exponentialRampToValueAtTime(620, now + 0.55);
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.62);
   }
 
-  function playPhaseCompleteChime() {
+  function playVictoryChime() {
     if (!soundEnabled) return;
     ensureAudio();
     if (!audioCtx) return;
@@ -147,28 +83,30 @@
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.type = "triangle";
-      osc.frequency.setValueAtTime(freq, now + i * 0.1);
-      gain.gain.setValueAtTime(0.0001, now + i * 0.1);
-      gain.gain.exponentialRampToValueAtTime(0.15, now + i * 0.1 + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.1 + 0.7);
+      osc.frequency.setValueAtTime(freq, now + i * 0.09);
+      gain.gain.setValueAtTime(0.0001, now + i * 0.09);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.09 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.65);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
-      osc.start(now + i * 0.1);
-      osc.stop(now + i * 0.1 + 0.75);
+      osc.start(now + i * 0.09);
+      osc.stop(now + i * 0.09 + 0.7);
     });
   }
 
   // State
   let currentPhaseIndex = 0;
-  let islands = [];
-  let activeIslandIndex = 0;
-  let azimuth = 0; // player compass needle angle (0–359)
+  let scopeAngle = 0; // degrees, negative = tilting UP
+  let bridgeBuilt = false;
+  let bridgeProgress = 0; // 0..1 animation
+  let crossing = false;
+  let playerProgress = 0; // 0..1 along bridge
   let phaseComplete = false;
   let elapsedTime = 0;
   let worldTime = 0;
   let hasInteracted = false;
   let particles = [];
-  let ambientWaves = [];
+  let mist = [];
 
   let width = 1280;
   let height = 720;
@@ -184,33 +122,18 @@
   window.addEventListener("resize", resize);
   resize();
 
-  function seedWaves() {
-    ambientWaves = [];
-    for (let i = 0; i < 42; i++) {
-      ambientWaves.push({
-        rx: Math.random(),
-        ry: Math.random(),
-        len: 30 + Math.random() * 44,
-        phase: Math.random() * Math.PI * 2,
-        speed: 0.6 + Math.random() * 0.9,
+  function seedMist() {
+    mist = [];
+    for (let i = 0; i < 24; i++) {
+      mist.push({
+        x: Math.random(),
+        y: 0.72 + Math.random() * 0.28,
+        r: 70 + Math.random() * 110,
+        speed: 0.006 + Math.random() * 0.012,
       });
     }
   }
-  seedWaves();
-
-  function normalizeDeg(d) {
-    return ((Math.round(d) % 360) + 360) % 360;
-  }
-
-  function shortestAngleDiff(a, b) {
-    let diff = ((b - a + 540) % 360) - 180;
-    return diff;
-  }
-
-  function degToCardinal(deg) {
-    const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-    return dirs[Math.round(deg / 45) % 8];
-  }
+  seedMist();
 
   function formatTime(sec) {
     const m = Math.floor(sec / 60);
@@ -218,204 +141,142 @@
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }
 
-  function islandScreenPos(isl) {
-    const floatX = Math.sin(worldTime * 0.7 + isl.seed) * 14;
-    const floatY = Math.cos(worldTime * 0.95 + isl.seed * 1.3) * 12;
-    return {
-      x: width * 0.5 + isl.rx * Math.min(width, 1280) + floatX,
-      y: height * 0.41 + isl.ry * Math.min(height, 760) + floatY,
-    };
+  function getGeometry() {
+    const p = PHASES[currentPhaseIndex];
+    const leftEdgeX = width * 0.27;
+    const rightEdgeX = width * 0.73;
+    const leftY = height * p.leftY;
+    const rightY = height * p.rightY;
+    // Transit scope pivot on left island edge
+    const scopeX = leftEdgeX - 24;
+    const scopeY = leftY - 22;
+    // Receiving prism pedestal on right island edge
+    const prismX = rightEdgeX + 24;
+    const prismY = rightY - 22;
+    // Angle in degrees where positive = aiming UP (inverted screen Y)
+    const targetAngle =
+      (Math.atan2(-(prismY - scopeY), prismX - scopeX) * 180) / Math.PI;
+    return { leftEdgeX, rightEdgeX, leftY, rightY, scopeX, scopeY, prismX, prismY, targetAngle };
   }
 
   function loadPhase(index) {
     currentPhaseIndex = index % PHASES.length;
-    const def = PHASES[currentPhaseIndex];
-    islands = def.islands.map((item) => ({ ...item, matched: false }));
-    activeIslandIndex = 0;
-    azimuth = 0;
+    const p = PHASES[currentPhaseIndex];
+    scopeAngle = currentPhaseIndex === 0 ? 12 : -14 + (currentPhaseIndex % 2) * 28;
+    bridgeBuilt = false;
+    bridgeProgress = 0;
+    crossing = false;
+    playerProgress = 0;
     phaseComplete = false;
     elapsedTime = 0;
     particles = [];
 
     phaseLabelEl.textContent = `PHASE ${currentPhaseIndex + 1} OF ${PHASES.length}`;
-    phaseNameEl.textContent = def.name;
+    phaseNameEl.textContent = p.name;
     overlayEl.classList.add("hidden");
     syncUI();
   }
 
-  function setAzimuth(deg) {
-    if (phaseComplete) return;
+  function setScopeAngle(deg) {
+    if (bridgeBuilt || phaseComplete) return;
     if (!hasInteracted) {
       hasInteracted = true;
       controlsHintEl.classList.add("hidden");
     }
-    azimuth = normalizeDeg(deg);
+    scopeAngle = Math.max(-28, Math.min(28, Math.round(deg * 2) / 2));
     syncUI();
   }
 
-  function spawnBurst(x, y) {
-    const colors = ["#6df5c8", "#ffe17d", "#ffffff", "#20c997"];
-    for (let i = 0; i < 36; i++) {
+  function spawnBurst(x, y, color) {
+    for (let i = 0; i < 34; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 65 + Math.random() * 170;
+      const spd = 60 + Math.random() * 170;
       particles.push({
         x,
         y,
         vx: Math.cos(a) * spd,
         vy: Math.sin(a) * spd,
-        size: 3 + Math.random() * 4.5,
+        size: 2.5 + Math.random() * 4,
         life: 1,
-        color: colors[i % colors.length],
+        color,
       });
     }
   }
 
-  function tryLockTarget() {
-    if (phaseComplete) return;
-    const isl = islands[activeIslandIndex];
-    if (!isl || isl.matched) return;
-    const absDiff = Math.abs(shortestAngleDiff(azimuth, isl.targetAngle));
-    if (absDiff <= TOLERANCE_DEG) {
-      isl.matched = true;
-      const pos = islandScreenPos(isl);
-      spawnBurst(pos.x, pos.y);
-
-      const matchedCount = islands.filter((i) => i.matched).length;
-      if (matchedCount === islands.length) {
-        phaseComplete = true;
-        playPhaseCompleteChime();
-        const isLast = currentPhaseIndex === PHASES.length - 1;
-        overlayKickerEl.textContent = isLast
-          ? "VOYAGE COMPLETE"
-          : `PHASE ${currentPhaseIndex + 1} COMPLETE`;
-        overlayTitleEl.textContent = isLast
-          ? "Master Navigator!"
-          : "All Targets Aligned!";
-        overlayTimeEl.textContent = formatTime(elapsedTime);
-        overlayMatchedEl.textContent = `${matchedCount} / ${islands.length}`;
-        btnNextPhase.textContent = isLast ? "Play Again" : "Next Phase";
-        setTimeout(() => overlayEl.classList.remove("hidden"), 450);
-      } else {
-        playMatchChime();
-        const nextIdx = islands.findIndex((i) => !i.matched);
-        if (nextIdx !== -1) activeIslandIndex = nextIdx;
-      }
+  function triggerAction() {
+    if (phaseComplete) {
+      loadPhase(currentPhaseIndex + 1);
+      return;
+    }
+    const geo = getGeometry();
+    const diff = Math.abs(scopeAngle - geo.targetAngle);
+    if (!bridgeBuilt && diff <= ALIGN_TOLERANCE) {
+      bridgeBuilt = true;
+      scopeAngle = geo.targetAngle;
+      playBuildSound();
+      spawnBurst(geo.prismX, geo.prismY, "#45f3ff");
+      syncUI();
+    } else if (bridgeBuilt && bridgeProgress >= 0.99 && !crossing) {
+      crossing = true;
       syncUI();
     }
   }
 
   function syncUI() {
-    const active = islands[activeIslandIndex];
-    const matchedCount = islands.filter((i) => i.matched).length;
+    const geo = getGeometry();
+    const diff = Math.abs(scopeAngle - geo.targetAngle);
+    const aligned = diff <= ALIGN_TOLERANCE;
 
-    azimuthSlider.value = String(azimuth);
-    compassNeedleEl.setAttribute("transform", `translate(100,100) rotate(${azimuth})`);
-    compassAzimuthEl.textContent = `${String(azimuth).padStart(3, "0")}° ${degToCardinal(azimuth)}`;
+    scopeSlider.value = String(scopeAngle);
+    scopeSlider.disabled = bridgeBuilt;
+    scopeAngleEl.textContent = `${scopeAngle >= 0 ? "+" : ""}${scopeAngle.toFixed(1)}°`;
+    hudTargetEl.textContent = `${geo.targetAngle >= 0 ? "+" : ""}${geo.targetAngle.toFixed(1)}°`;
 
-    hudMatchedEl.textContent = `${matchedCount} / ${islands.length}`;
-
-    if (active) {
-      const targetStr = `${String(active.targetAngle).padStart(3, "0")}° ${degToCardinal(active.targetAngle)}`;
-      hudTargetEl.textContent = targetStr;
-      compassTargetMarkerEl.setAttribute(
-        "transform",
-        `translate(100,100) rotate(${active.targetAngle})`
-      );
-
-      const diff = Math.abs(shortestAngleDiff(azimuth, active.targetAngle));
-      const aligned = diff <= TOLERANCE_DEG && !active.matched;
-      azimuthDiffEl.textContent = active.matched ? "MATCHED" : `Δ ${diff}°`;
-      azimuthDiffEl.classList.toggle("aligned", aligned || active.matched);
-      compassBezelEl.classList.toggle("aligned", aligned);
-      btnLock.classList.toggle("ready", aligned);
-      btnLock.textContent = active.matched
-        ? "Target Locked"
-        : aligned
-        ? "Lock Target Now"
-        : `Align to ${String(active.targetAngle).padStart(3, "0")}°`;
+    if (bridgeBuilt) {
+      scopeDiffEl.textContent = "LOCKED";
+      scopeDiffEl.classList.add("aligned");
+      hudStatusEl.textContent = crossing ? "CROSSING" : "BRIDGE READY";
+      btnAction.disabled = crossing;
+      btnAction.classList.remove("ready");
+      btnAction.classList.add("cross");
+      btnAction.textContent = crossing ? "Crossing…" : "Cross Bridge →";
+    } else {
+      scopeDiffEl.textContent = aligned ? "ALIGNED" : `Δ ${diff.toFixed(1)}°`;
+      scopeDiffEl.classList.toggle("aligned", aligned);
+      hudStatusEl.textContent = aligned ? "READY TO BUILD" : "AIM SCOPE";
+      btnAction.disabled = !aligned;
+      btnAction.classList.toggle("ready", aligned);
+      btnAction.classList.remove("cross");
+      btnAction.textContent = aligned ? "Build Laser Bridge" : "Align Scope";
     }
-
-    islands.forEach((isl, i) => {
-      tabBtns[i].classList.toggle("active", i === activeIslandIndex);
-      tabBtns[i].classList.toggle("matched", isl.matched);
-      tabAngles[i].textContent = isl.matched
-        ? "✓"
-        : `${String(isl.targetAngle).padStart(3, "0")}°`;
-    });
   }
 
-  // Event listeners
-  azimuthSlider.addEventListener("input", () => {
+  // Events
+  scopeSlider.addEventListener("input", () => {
     ensureAudio();
-    setAzimuth(Number(azimuthSlider.value));
+    setScopeAngle(Number(scopeSlider.value));
   });
+  btnDown5.addEventListener("click", () => { ensureAudio(); setScopeAngle(scopeAngle - 5); });
+  btnDown05.addEventListener("click", () => { ensureAudio(); setScopeAngle(scopeAngle - 0.5); });
+  btnUp05.addEventListener("click", () => { ensureAudio(); setScopeAngle(scopeAngle + 0.5); });
+  btnUp5.addEventListener("click", () => { ensureAudio(); setScopeAngle(scopeAngle + 5); });
+  btnAction.addEventListener("click", () => { ensureAudio(); triggerAction(); });
 
-  btnCcw15.addEventListener("click", () => {
-    ensureAudio();
-    setAzimuth(azimuth - 15);
-  });
-  btnCcw1.addEventListener("click", () => {
-    ensureAudio();
-    setAzimuth(azimuth - 1);
-  });
-  btnCw1.addEventListener("click", () => {
-    ensureAudio();
-    setAzimuth(azimuth + 1);
-  });
-  btnCw15.addEventListener("click", () => {
-    ensureAudio();
-    setAzimuth(azimuth + 15);
-  });
-
-  btnLock.addEventListener("click", () => {
-    ensureAudio();
-    tryLockTarget();
-  });
-
-  tabBtns.forEach((btn, i) => {
-    btn.addEventListener("click", () => {
-      activeIslandIndex = i;
-      syncUI();
-    });
-  });
-
-  // Click directly on a floating island to select it
-  canvas.addEventListener("click", (e) => {
-    const rect = canvas.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
-    islands.forEach((isl, i) => {
-      const pos = islandScreenPos(isl);
-      if (Math.hypot(mx - pos.x, my - pos.y) <= isl.r + 24) {
-        activeIslandIndex = i;
-        syncUI();
-      }
-    });
-  });
-
-  // Keyboard support
   window.addEventListener("keydown", (e) => {
-    if (e.code === "ArrowLeft" || e.code === "KeyA") {
+    if (e.code === "ArrowUp" || e.code === "KeyW") {
       e.preventDefault();
       ensureAudio();
-      setAzimuth(azimuth - (e.shiftKey ? 15 : 3));
-    } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+      setScopeAngle(scopeAngle + (e.shiftKey ? 5 : 0.5));
+    } else if (e.code === "ArrowDown" || e.code === "KeyS") {
       e.preventDefault();
       ensureAudio();
-      setAzimuth(azimuth + (e.shiftKey ? 15 : 3));
-    } else if (e.code === "Space" || e.code === "Enter") {
+      setScopeAngle(scopeAngle - (e.shiftKey ? 5 : 0.5));
+    } else if (e.code === "ArrowRight" || e.code === "KeyD" || e.code === "Enter" || e.code === "Space") {
       e.preventDefault();
-      if (phaseComplete) {
-        loadPhase(currentPhaseIndex + 1);
-      } else {
-        tryLockTarget();
-      }
+      ensureAudio();
+      triggerAction();
     } else if (e.code === "KeyR" && !phaseComplete) {
       loadPhase(currentPhaseIndex);
-    } else if (e.code === "Tab") {
-      e.preventDefault();
-      activeIslandIndex = (activeIslandIndex + 1) % islands.length;
-      syncUI();
     }
   });
 
@@ -430,192 +291,234 @@
   });
 
   // Drawing
-  function drawOcean() {
-    const grad = ctx.createRadialGradient(
-      width * 0.5,
-      height * 0.42,
-      80,
-      width * 0.5,
-      height * 0.5,
-      Math.max(width, height) * 0.78
-    );
-    grad.addColorStop(0, "#1c87a2");
-    grad.addColorStop(0.55, "#115e78");
-    grad.addColorStop(1, "#09354a");
-    ctx.fillStyle = grad;
+  function drawSkyAndChasm() {
+    const sky = ctx.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, "#10324a");
+    sky.addColorStop(0.45, "#19506e");
+    sky.addColorStop(0.75, "#0d2838");
+    sky.addColorStop(1, "#040c14");
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle nautical grid
-    ctx.strokeStyle = "rgba(218, 244, 250, 0.06)";
-    ctx.lineWidth = 1;
-    const step = 120;
-    ctx.beginPath();
-    for (let x = 0; x < width; x += step) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-    }
-    for (let y = 0; y < height; y += step) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-    }
-    ctx.stroke();
-
-    // Animated wave crests
-    ctx.lineCap = "round";
-    for (const w of ambientWaves) {
-      const wx = w.rx * width + Math.sin(worldTime * w.speed + w.phase) * 18;
-      const wy = w.ry * height;
-      const alpha = 0.07 + (Math.sin(worldTime * w.speed + w.phase) + 1) * 0.05;
-      ctx.strokeStyle = `rgba(215, 248, 255, ${alpha.toFixed(3)})`;
-      ctx.lineWidth = 2;
+    // Subtle stars near top
+    ctx.fillStyle = "rgba(255, 248, 224, 0.35)";
+    for (let i = 0; i < 28; i++) {
+      const sx = ((i * 197) % 1000) / 1000 * width;
+      const sy = ((i * 89) % 340) / 1000 * height;
       ctx.beginPath();
-      ctx.moveTo(wx - w.len / 2, wy);
-      ctx.quadraticCurveTo(wx, wy - 6, wx + w.len / 2, wy);
-      ctx.stroke();
-    }
-  }
-
-  function drawFloatingIsland(isl, index) {
-    const pos = islandScreenPos(isl);
-    const r = isl.r;
-    const isActive = index === activeIslandIndex;
-
-    // Gentle expanding halo
-    const pulse = Math.sin(worldTime * 2.2 + isl.seed) * 5;
-    ctx.beginPath();
-    ctx.arc(pos.x, pos.y, r + 24 + pulse, 0, Math.PI * 2);
-    ctx.fillStyle = isl.matched
-      ? "rgba(32, 201, 151, 0.22)"
-      : isActive
-      ? "rgba(244, 216, 140, 0.22)"
-      : "rgba(77, 206, 212, 0.16)";
-    ctx.fill();
-
-    // Foam ring
-    ctx.beginPath();
-    ctx.arc(pos.x, pos.y, r + 9 + pulse * 0.5, 0, Math.PI * 2);
-    ctx.strokeStyle = isl.matched
-      ? "rgba(109, 245, 200, 0.75)"
-      : isActive
-      ? "rgba(255, 232, 160, 0.85)"
-      : "rgba(235, 252, 255, 0.45)";
-    ctx.lineWidth = isActive || isl.matched ? 3 : 2;
-    ctx.stroke();
-
-    // Soft floating shadow
-    ctx.beginPath();
-    ctx.arc(pos.x + 8, pos.y + 12, r, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(4, 24, 34, 0.35)";
-    ctx.fill();
-
-    // Sandy shore
-    ctx.beginPath();
-    ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = "#e8d2a2";
-    ctx.fill();
-
-    // Lush green interior
-    ctx.beginPath();
-    ctx.arc(pos.x - 2, pos.y - 2, r * 0.79, 0, Math.PI * 2);
-    ctx.fillStyle = "#4d8f52";
-    ctx.fill();
-
-    // Foliage clusters
-    for (let i = 0; i < 6; i++) {
-      const a = isl.seed + i * 1.05;
-      const dist = r * 0.46;
-      ctx.beginPath();
-      ctx.arc(pos.x + Math.cos(a) * dist, pos.y + Math.sin(a) * dist, r * 0.22, 0, Math.PI * 2);
-      ctx.fillStyle = i % 2 === 0 ? "#3c7c44" : "#65ad61";
+      ctx.arc(sx, sy, (i % 3 === 0 ? 1.8 : 1.1), 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Embedded island compass dial
-    const dialR = r * 0.42;
+    // Distant mountain silhouettes behind chasm
+    ctx.fillStyle = "rgba(7, 25, 38, 0.65)";
     ctx.beginPath();
-    ctx.arc(pos.x, pos.y, dialR, 0, Math.PI * 2);
-    ctx.fillStyle = "#f5ecd7";
-    ctx.fill();
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = isl.matched ? "#18a37f" : "#b98a3b";
-    ctx.stroke();
-
-    // Target arrow on island
-    const tRad = ((isl.targetAngle - 90) * Math.PI) / 180;
-    ctx.save();
-    ctx.translate(pos.x, pos.y);
-    ctx.rotate(tRad);
-    ctx.fillStyle = isl.matched ? "#18a37f" : "#18a37f";
-    ctx.beginPath();
-    ctx.moveTo(dialR - 5, 0);
-    ctx.lineTo(-8, -7);
-    ctx.lineTo(-4, 0);
-    ctx.lineTo(-8, 7);
+    ctx.moveTo(0, height * 0.65);
+    ctx.lineTo(width * 0.18, height * 0.5);
+    ctx.lineTo(width * 0.36, height * 0.62);
+    ctx.lineTo(width * 0.52, height * 0.44);
+    ctx.lineTo(width * 0.68, height * 0.6);
+    ctx.lineTo(width * 0.86, height * 0.48);
+    ctx.lineTo(width, height * 0.64);
+    ctx.lineTo(width, height);
+    ctx.lineTo(0, height);
     ctx.closePath();
     ctx.fill();
-    ctx.restore();
-
-    // Live player needle preview on the selected island
-    if (isActive && !isl.matched) {
-      const pRad = ((azimuth - 90) * Math.PI) / 180;
-      ctx.save();
-      ctx.translate(pos.x, pos.y);
-      ctx.rotate(pRad);
-      ctx.strokeStyle = "#d14234";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(-10, 0);
-      ctx.lineTo(dialR - 4, 0);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Center brass pin
-    ctx.beginPath();
-    ctx.arc(pos.x, pos.y, 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = "#5c3f14";
-    ctx.fill();
-
-    // Floating label badge above island
-    const badgeY = pos.y - r - 28;
-    const text = isl.matched
-      ? `${isl.label} · MATCHED ✓`
-      : `${isl.label} · ${String(isl.targetAngle).padStart(3, "0")}° ${degToCardinal(isl.targetAngle)}`;
-    ctx.font = "700 13px 'Segoe UI', system-ui, sans-serif";
-    const tw = ctx.measureText(text).width + 24;
-    ctx.fillStyle = isl.matched
-      ? "rgba(18, 125, 96, 0.9)"
-      : isActive
-      ? "rgba(9, 44, 62, 0.92)"
-      : "rgba(9, 44, 62, 0.72)";
-    ctx.strokeStyle = isl.matched
-      ? "#6df5c8"
-      : isActive
-      ? "#f4d88c"
-      : "rgba(244, 216, 140, 0.35)";
-    ctx.lineWidth = 1.5;
-    roundRect(pos.x - tw / 2, badgeY - 14, tw, 28, 14);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = isl.matched ? "#ffffff" : "#fff6df";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(text, pos.x, badgeY);
   }
 
-  function roundRect(x, y, w, h, r) {
+  function drawMist() {
+    for (const m of mist) {
+      m.x += m.speed * 0.016;
+      if (m.x > 1.2) m.x = -0.2;
+      const mx = m.x * width;
+      const my = m.y * height;
+      const g = ctx.createRadialGradient(mx, my, 10, mx, my, m.r);
+      g.addColorStop(0, "rgba(130, 210, 230, 0.12)");
+      g.addColorStop(1, "rgba(130, 210, 230, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(mx, my, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawIslands(geo) {
+    // Left Origin Island
+    ctx.fillStyle = "#2b424d";
     ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + w - r, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.moveTo(0, geo.leftY);
+    ctx.lineTo(geo.leftEdgeX, geo.leftY);
+    ctx.lineTo(geo.leftEdgeX - 38, height);
+    ctx.lineTo(0, height);
     ctx.closePath();
+    ctx.fill();
+
+    // Lush grass top on left island
+    ctx.fillStyle = "#4c8e54";
+    ctx.fillRect(0, geo.leftY - 8, geo.leftEdgeX + 2, 18);
+    ctx.fillStyle = "#6ab46b";
+    ctx.fillRect(0, geo.leftY - 8, geo.leftEdgeX + 2, 6);
+
+    // Right Destination Island
+    ctx.fillStyle = "#2b424d";
+    ctx.beginPath();
+    ctx.moveTo(geo.rightEdgeX, geo.rightY);
+    ctx.lineTo(width, geo.rightY);
+    ctx.lineTo(width, height);
+    ctx.lineTo(geo.rightEdgeX + 38, height);
+    ctx.closePath();
+    ctx.fill();
+
+    // Lush grass top on right island
+    ctx.fillStyle = "#4c8e54";
+    ctx.fillRect(geo.rightEdgeX - 2, geo.rightY - 8, width - geo.rightEdgeX + 2, 18);
+    ctx.fillStyle = "#6ab46b";
+    ctx.fillRect(geo.rightEdgeX - 2, geo.rightY - 8, width - geo.rightEdgeX + 2, 6);
+  }
+
+  function drawScopeAndPrism(geo) {
+    // Origin Transit Scope tripod
+    ctx.strokeStyle = "#b98a3b";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(geo.scopeX - 10, geo.leftY - 6);
+    ctx.lineTo(geo.scopeX, geo.scopeY);
+    ctx.lineTo(geo.scopeX + 10, geo.leftY - 6);
+    ctx.stroke();
+
+    // Rotating scope barrel
+    const rad = (-scopeAngle * Math.PI) / 180;
+    ctx.save();
+    ctx.translate(geo.scopeX, geo.scopeY);
+    ctx.rotate(rad);
+    ctx.fillStyle = "#f4d88c";
+    ctx.strokeStyle = "#5c3f14";
+    ctx.lineWidth = 2;
+    ctx.fillRect(-10, -6, 30, 12);
+    ctx.strokeRect(-10, -6, 30, 12);
+    ctx.fillStyle = "#45f3ff";
+    ctx.fillRect(18, -4, 4, 8);
+    ctx.restore();
+
+    // Destination Receiving Prism Pedestal
+    ctx.fillStyle = "#8a7c66";
+    ctx.fillRect(geo.prismX - 9, geo.prismY, 18, geo.rightY - geo.prismY - 6);
+
+    const aligned = Math.abs(scopeAngle - geo.targetAngle) <= ALIGN_TOLERANCE || bridgeBuilt;
+    const pulse = 0.7 + Math.sin(worldTime * 4) * 0.3;
+    ctx.beginPath();
+    ctx.arc(geo.prismX, geo.prismY, aligned ? 18 : 13, 0, Math.PI * 2);
+    ctx.fillStyle = aligned ? `rgba(109, 245, 200, ${0.32 * pulse})` : "rgba(244, 216, 140, 0.2)";
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(geo.prismX, geo.prismY - 12);
+    ctx.lineTo(geo.prismX + 10, geo.prismY);
+    ctx.lineTo(geo.prismX, geo.prismY + 12);
+    ctx.lineTo(geo.prismX - 10, geo.prismY);
+    ctx.closePath();
+    ctx.fillStyle = aligned ? "#6df5c8" : "#ffe17d";
+    ctx.strokeStyle = "#0e3d35";
+    ctx.lineWidth = 2;
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  function drawLaserAndBridge(geo) {
+    if (!bridgeBuilt) {
+      // Live aiming sightline laser from transit scope
+      const rad = (-scopeAngle * Math.PI) / 180;
+      const len = width * 0.85;
+      const ex = geo.scopeX + Math.cos(rad) * len;
+      const ey = geo.scopeY + Math.sin(rad) * len;
+      const aligned = Math.abs(scopeAngle - geo.targetAngle) <= ALIGN_TOLERANCE;
+
+      ctx.save();
+      ctx.strokeStyle = aligned ? "rgba(109, 245, 200, 0.9)" : "rgba(69, 243, 255, 0.55)";
+      ctx.lineWidth = aligned ? 3.5 : 2;
+      ctx.setLineDash([12, 8]);
+      ctx.lineDashOffset = -worldTime * 45;
+      ctx.beginPath();
+      ctx.moveTo(geo.scopeX, geo.scopeY);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      // Constructed straight laser bridge spanning island to island
+      const bx = geo.leftEdgeX + (geo.rightEdgeX - geo.leftEdgeX) * bridgeProgress;
+      const by = geo.leftY + (geo.rightY - geo.leftY) * bridgeProgress;
+
+      ctx.save();
+      ctx.shadowColor = "#45f3ff";
+      ctx.shadowBlur = 18;
+      ctx.strokeStyle = "#45f3ff";
+      ctx.lineWidth = 10;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(geo.leftEdgeX - 8, geo.leftY - 4);
+      ctx.lineTo(bx + 8, by - 4);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#eaffff";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(geo.leftEdgeX - 8, geo.leftY - 4);
+      ctx.lineTo(bx + 8, by - 4);
+      ctx.stroke();
+      ctx.restore();
+
+      // Subtle guide rail along laser bridge
+      ctx.strokeStyle = "rgba(109, 245, 200, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(geo.scopeX, geo.scopeY);
+      ctx.lineTo(geo.prismX, geo.prismY);
+      ctx.stroke();
+    }
+  }
+
+  function drawPlayer(geo) {
+    let px = geo.leftEdgeX - 66;
+    let py = geo.leftY - 8;
+    if (crossing || phaseComplete) {
+      const startX = geo.leftEdgeX - 66;
+      const endX = geo.rightEdgeX + 66;
+      if (playerProgress < 0.14) {
+        const t = playerProgress / 0.14;
+        px = startX + (geo.leftEdgeX - startX) * t;
+        py = geo.leftY - 8;
+      } else if (playerProgress < 0.86) {
+        const t = (playerProgress - 0.14) / 0.72;
+        px = geo.leftEdgeX + (geo.rightEdgeX - geo.leftEdgeX) * t;
+        py = geo.leftY + (geo.rightY - geo.leftY) * t - 8;
+      } else {
+        const t = (playerProgress - 0.86) / 0.14;
+        px = geo.rightEdgeX + (endX - geo.rightEdgeX) * t;
+        py = geo.rightY - 8;
+      }
+    }
+
+    const bob = crossing && !phaseComplete ? Math.abs(Math.sin(worldTime * 14)) * 5 : 0;
+
+    // Explorer figure
+    ctx.save();
+    ctx.translate(px, py - bob);
+    // Cloak/body
+    ctx.fillStyle = "#d14234";
+    ctx.beginPath();
+    ctx.roundRect(-8, -24, 16, 22, 6);
+    ctx.fill();
+    // Head
+    ctx.fillStyle = "#f9e3c2";
+    ctx.beginPath();
+    ctx.arc(0, -31, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    // Explorer helmet
+    ctx.fillStyle = "#f4d88c";
+    ctx.beginPath();
+    ctx.arc(0, -33, 8, Math.PI, 0);
+    ctx.fill();
+    ctx.restore();
   }
 
   function drawParticles() {
@@ -640,6 +543,31 @@
       hudTimeEl.textContent = formatTime(elapsedTime);
     }
 
+    if (bridgeBuilt && bridgeProgress < 1) {
+      bridgeProgress = Math.min(1, bridgeProgress + dt * 1.8);
+      if (bridgeProgress >= 1) syncUI();
+    }
+
+    if (crossing && !phaseComplete) {
+      playerProgress = Math.min(1, playerProgress + dt * 0.48);
+      if (playerProgress >= 1) {
+        phaseComplete = true;
+        crossing = false;
+        const geo = getGeometry();
+        spawnBurst(geo.rightEdgeX + 66, geo.rightY - 24, "#6df5c8");
+        playVictoryChime();
+        const isLast = currentPhaseIndex === PHASES.length - 1;
+        overlayKickerEl.textContent = isLast
+          ? "ALL CHASMS CROSSED"
+          : `PHASE ${currentPhaseIndex + 1} COMPLETE`;
+        overlayTitleEl.textContent = isLast ? "Master Engineer!" : "Chasm Crossed!";
+        overlayTimeEl.textContent = formatTime(elapsedTime);
+        overlaySpanEl.textContent = PHASES[currentPhaseIndex].spanLabel;
+        btnNextPhase.textContent = isLast ? "Play Again" : "Next Phase";
+        setTimeout(() => overlayEl.classList.remove("hidden"), 450);
+      }
+    }
+
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx * dt;
@@ -650,8 +578,13 @@
       if (p.life <= 0) particles.splice(i, 1);
     }
 
-    drawOcean();
-    islands.forEach((isl, i) => drawFloatingIsland(isl, i));
+    const geo = getGeometry();
+    drawSkyAndChasm();
+    drawMist();
+    drawLaserAndBridge(geo);
+    drawIslands(geo);
+    drawScopeAndPrism(geo);
+    drawPlayer(geo);
     drawParticles();
 
     requestAnimationFrame(loop);
