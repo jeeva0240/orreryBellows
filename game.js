@@ -1,83 +1,100 @@
 (() => {
   "use strict";
 
-  const canvas = document.getElementById("map-canvas");
+  const canvas = document.getElementById("ocean-canvas");
   const ctx = canvas.getContext("2d");
 
   const phaseLabelEl = document.getElementById("phase-label");
   const phaseNameEl = document.getElementById("phase-name");
-  const hudCheckpointsEl = document.getElementById("hud-checkpoints");
-  const hudTotalPwrEl = document.getElementById("hud-total-pwr");
+  const hudProgressEl = document.getElementById("hud-progress");
+  const hudBearingEl = document.getElementById("hud-bearing");
   const hudTimeEl = document.getElementById("hud-time");
-
-  const batBtnA = document.getElementById("bat-btn-a");
-  const batBtnB = document.getElementById("bat-btn-b");
-  const batAPctEl = document.getElementById("bat-a-pct");
-  const batBPctEl = document.getElementById("bat-b-pct");
-  const batAFillEl = document.getElementById("bat-a-fill");
-  const batBFillEl = document.getElementById("bat-b-fill");
-  const chargeBadgeEl = document.getElementById("charge-badge");
-  const btnSwitchBat = document.getElementById("btn-switch-bat");
+  const azimuthDiffEl = document.getElementById("azimuth-diff");
+  const azimuthSlider = document.getElementById("azimuth-slider");
+  const btnCcw15 = document.getElementById("btn-ccw-15");
+  const btnCcw1 = document.getElementById("btn-ccw-1");
+  const btnCw1 = document.getElementById("btn-cw-1");
+  const btnCw15 = document.getElementById("btn-cw-15");
+  const btnAction = document.getElementById("btn-action");
+  const compassBezelEl = document.getElementById("compass-bezel");
+  const compassNeedleEl = document.getElementById("compass-needle");
+  const compassTargetMarkerEl = document.getElementById("compass-target-marker");
+  const compassTicksEl = document.getElementById("compass-ticks");
+  const compassAzimuthEl = document.getElementById("compass-azimuth");
   const controlsHintEl = document.getElementById("controls-hint");
 
   const overlayEl = document.getElementById("phase-overlay");
   const overlayKickerEl = document.getElementById("overlay-kicker");
   const overlayTitleEl = document.getElementById("overlay-title");
   const overlayTimeEl = document.getElementById("overlay-time");
-  const overlayBatteryEl = document.getElementById("overlay-battery");
+  const overlayBridgesEl = document.getElementById("overlay-bridges");
   const btnNextPhase = document.getElementById("btn-next-phase");
   const btnRestart = document.getElementById("btn-restart");
   const btnSound = document.getElementById("btn-sound");
   const soundWave1 = document.getElementById("sound-wave-1");
   const soundWave2 = document.getElementById("sound-wave-2");
 
-  // 4 Phases with 3 checkpoints and a recharge station (normalized 0..1 map coords)
+  // Build compass degree ticks
+  for (let deg = 0; deg < 360; deg += 5) {
+    const isMajor = deg % 30 === 0;
+    const isCardinal = deg % 90 === 0;
+    const rad = ((deg - 90) * Math.PI) / 180;
+    const rOuter = 83;
+    const rInner = isCardinal ? 70 : isMajor ? 74 : 78;
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", (100 + Math.cos(rad) * rInner).toFixed(2));
+    line.setAttribute("y1", (100 + Math.sin(rad) * rInner).toFixed(2));
+    line.setAttribute("x2", (100 + Math.cos(rad) * rOuter).toFixed(2));
+    line.setAttribute("y2", (100 + Math.sin(rad) * rOuter).toFixed(2));
+    line.setAttribute("stroke", isCardinal ? "#b83226" : "#4a3619");
+    line.setAttribute("stroke-width", isMajor ? "2" : "1");
+    line.setAttribute("opacity", isMajor ? "0.9" : "0.45");
+    compassTicksEl.appendChild(line);
+  }
+
+  // 4 Phases: multiple floating islands across a blue ocean.
+  // Island 0 is visible; subsequent islands are hidden in mist until discovered via azimuth bridge!
   const PHASES = [
     {
-      name: "Sector Meridian",
-      start: { x: 0.16, y: 0.56 },
-      station: { x: 0.5, y: 0.52, r: 58 },
-      checkpoints: [
-        { label: "CP 1", x: 0.34, y: 0.28 },
-        { label: "CP 2", x: 0.72, y: 0.26 },
-        { label: "CP 3", x: 0.78, y: 0.68 },
+      name: "Misty Archipelago",
+      islands: [
+        { name: "Origin Haven", x: 0.16, y: 0.56, r: 54, seed: 1.1 },
+        { name: "Coral Watch", x: 0.44, y: 0.28, r: 50, seed: 2.3 },
+        { name: "Emerald Isle", x: 0.72, y: 0.56, r: 52, seed: 3.7 },
+        { name: "Hidden Sanctum", x: 0.84, y: 0.26, r: 56, seed: 4.9, isFinal: true },
       ],
-      drainRate: 13.5,
     },
     {
-      name: "Outer Relay",
-      start: { x: 0.14, y: 0.72 },
-      station: { x: 0.48, y: 0.48, r: 56 },
-      checkpoints: [
-        { label: "CP 1", x: 0.22, y: 0.24 },
-        { label: "CP 2", x: 0.66, y: 0.22 },
-        { label: "CP 3", x: 0.84, y: 0.66 },
+      name: "Veiled Atolls",
+      islands: [
+        { name: "West Quay", x: 0.14, y: 0.34, r: 52, seed: 5.2 },
+        { name: "Lantern Cay", x: 0.38, y: 0.64, r: 48, seed: 6.4 },
+        { name: "Driftwood Holm", x: 0.64, y: 0.3, r: 50, seed: 7.8 },
+        { name: "Hidden Spire", x: 0.86, y: 0.58, r: 56, seed: 8.6, isFinal: true },
       ],
-      drainRate: 15.5,
     },
     {
-      name: "Long Horizon",
-      start: { x: 0.5, y: 0.8 },
-      station: { x: 0.5, y: 0.46, r: 54 },
-      checkpoints: [
-        { label: "CP 1", x: 0.16, y: 0.26 },
-        { label: "CP 2", x: 0.84, y: 0.24 },
-        { label: "CP 3", x: 0.82, y: 0.72 },
+      name: "Sapphire Chain",
+      islands: [
+        { name: "South Anchorage", x: 0.18, y: 0.66, r: 52, seed: 9.1 },
+        { name: "Mist Reef", x: 0.36, y: 0.26, r: 48, seed: 10.5 },
+        { name: "Gale Atoll", x: 0.62, y: 0.62, r: 50, seed: 11.2 },
+        { name: "Hidden Crown", x: 0.82, y: 0.28, r: 56, seed: 12.9, isFinal: true },
       ],
-      drainRate: 17.5,
     },
     {
-      name: "Deep Transit",
-      start: { x: 0.14, y: 0.5 },
-      station: { x: 0.52, y: 0.62, r: 52 },
-      checkpoints: [
-        { label: "CP 1", x: 0.26, y: 0.22 },
-        { label: "CP 2", x: 0.86, y: 0.24 },
-        { label: "CP 3", x: 0.86, y: 0.78 },
+      name: "Horizon Vault",
+      islands: [
+        { name: "Beacon Point", x: 0.14, y: 0.52, r: 52, seed: 13.4 },
+        { name: "Cloud Key", x: 0.35, y: 0.24, r: 46, seed: 14.8 },
+        { name: "Tempest Shoal", x: 0.56, y: 0.66, r: 48, seed: 15.1 },
+        { name: "Dawn Isle", x: 0.72, y: 0.26, r: 46, seed: 16.3 },
+        { name: "Hidden Citadel", x: 0.88, y: 0.54, r: 56, seed: 17.7, isFinal: true },
       ],
-      drainRate: 19.5,
     },
   ];
+
+  const ALIGN_TOLERANCE = 4; // degrees
 
   // Audio
   let soundEnabled = true;
@@ -89,7 +106,7 @@
     }
     if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
   }
-  function playTone(freqs, dur = 0.25) {
+  function playTone(freqs, dur = 0.35) {
     if (!soundEnabled) return;
     ensureAudio();
     if (!audioCtx) return;
@@ -100,7 +117,7 @@
       osc.type = "triangle";
       osc.frequency.setValueAtTime(f, now + i * 0.08);
       gain.gain.setValueAtTime(0.0001, now + i * 0.08);
-      gain.gain.exponentialRampToValueAtTime(0.12, now + i * 0.08 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.13, now + i * 0.08 + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + dur);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
@@ -111,20 +128,18 @@
 
   // State
   let currentPhaseIndex = 0;
-  let phase = PHASES[0];
-  let checkpoints = [];
-  let batA = 100;
-  let batB = 100;
-  let activeBat = "A";
-  let status = "playing"; // "playing" | "won" | "failed"
+  let islands = [];
+  let currentIslandIndex = 0;
+  let bridges = []; // { from, to, progress }
+  let azimuth = 0;
+  let crossing = false;
+  let crossingProgress = 0;
+  let phaseComplete = false;
   let elapsedTime = 0;
   let worldTime = 0;
-  let hasMoved = false;
+  let hasInteracted = false;
   let particles = [];
-  let trail = [];
-
-  const player = { x: 0, y: 0, angle: 0 };
-  const input = { up: false, down: false, left: false, right: false };
+  let ambientWaves = [];
 
   let width = 1280;
   let height = 720;
@@ -139,8 +154,33 @@
   window.addEventListener("resize", resize);
   resize();
 
-  function toScreen(pt) {
-    return { x: pt.x * width, y: pt.y * height };
+  for (let i = 0; i < 46; i++) {
+    ambientWaves.push({
+      rx: Math.random(),
+      ry: Math.random(),
+      len: 28 + Math.random() * 44,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.6 + Math.random() * 0.85,
+    });
+  }
+
+  function islandPos(isl) {
+    const bobX = Math.sin(worldTime * 0.65 + isl.seed) * 6;
+    const bobY = Math.cos(worldTime * 0.85 + isl.seed * 1.2) * 5;
+    return { x: isl.x * width + bobX, y: isl.y * height + bobY };
+  }
+
+  function normalizeDeg(d) {
+    return ((Math.round(d) % 360) + 360) % 360;
+  }
+
+  function shortestDiff(a, b) {
+    return Math.abs(((b - a + 540) % 360) - 180);
+  }
+
+  function degToCardinal(deg) {
+    const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    return dirs[Math.round(deg / 45) % 8];
   }
 
   function formatTime(sec) {
@@ -149,128 +189,149 @@
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }
 
+  function targetBearingDeg() {
+    const from = islands[currentIslandIndex];
+    const to = islands[currentIslandIndex + 1];
+    if (!from || !to) return 0;
+    const p1 = islandPos(from);
+    const p2 = islandPos(to);
+    const rad = Math.atan2(p2.x - p1.x, -(p2.y - p1.y));
+    return ((rad * 180) / Math.PI + 360) % 360;
+  }
+
   function loadPhase(index) {
     currentPhaseIndex = index % PHASES.length;
-    phase = PHASES[currentPhaseIndex];
-    checkpoints = phase.checkpoints.map((c) => ({ ...c, reached: false }));
-    player.x = phase.start.x;
-    player.y = phase.start.y;
-    player.angle = -Math.PI / 4;
-    batA = 100;
-    batB = 100;
-    activeBat = "A";
-    status = "playing";
+    const def = PHASES[currentPhaseIndex];
+    islands = def.islands.map((item, i) => ({
+      ...item,
+      revealed: i === 0,
+    }));
+    currentIslandIndex = 0;
+    bridges = [];
+    azimuth = 0;
+    crossing = false;
+    crossingProgress = 0;
+    phaseComplete = false;
     elapsedTime = 0;
     particles = [];
-    trail = [];
 
     phaseLabelEl.textContent = `PHASE ${currentPhaseIndex + 1} OF ${PHASES.length}`;
-    phaseNameEl.textContent = phase.name;
+    phaseNameEl.textContent = def.name;
     overlayEl.classList.add("hidden");
-    syncUI(false, false);
+    syncUI();
+  }
+
+  function setAzimuth(deg) {
+    if (phaseComplete || crossing) return;
+    if (!hasInteracted) {
+      hasInteracted = true;
+      controlsHintEl.classList.add("hidden");
+    }
+    azimuth = normalizeDeg(deg);
+    syncUI();
   }
 
   function spawnBurst(x, y, color) {
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 32; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 45 + Math.random() * 140;
-      particles.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life: 1, color, size: 2.5 + Math.random() * 3.5 });
+      const spd = 60 + Math.random() * 160;
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        size: 2.5 + Math.random() * 4,
+        life: 1,
+        color,
+      });
     }
   }
 
-  function switchBattery(target) {
-    if (status !== "playing") return;
-    activeBat = target || (activeBat === "A" ? "B" : "A");
-    syncUI(false, false);
+  function activeBridge() {
+    return bridges.find(
+      (b) => b.from === currentIslandIndex && b.to === currentIslandIndex + 1
+    );
   }
 
-  function syncUI(isMoving, isCharging) {
-    const reached = checkpoints.filter((c) => c.reached).length;
-    const totalPct = Math.round((batA + batB) / 2);
+  function triggerAction() {
+    if (phaseComplete) {
+      loadPhase(currentPhaseIndex + 1);
+      return;
+    }
+    const bridge = activeBridge();
+    if (!bridge) {
+      const bearing = targetBearingDeg();
+      if (shortestDiff(azimuth, bearing) <= ALIGN_TOLERANCE) {
+        bridges.push({
+          from: currentIslandIndex,
+          to: currentIslandIndex + 1,
+          progress: 0,
+        });
+        playTone([440, 554.37, 659.25], 0.3);
+        syncUI();
+      }
+    } else if (bridge.progress >= 1 && !crossing) {
+      crossing = true;
+      crossingProgress = 0;
+      syncUI();
+    }
+  }
 
-    hudCheckpointsEl.textContent = `${reached} / 3`;
-    hudTotalPwrEl.textContent = `${totalPct}%`;
-    hudTimeEl.textContent = formatTime(elapsedTime);
+  function syncUI() {
+    const discovered = islands.filter((i) => i.revealed).length;
+    const bearing = Math.round(targetBearingDeg());
+    const diff = Math.round(shortestDiff(azimuth, bearing));
+    const aligned = diff <= ALIGN_TOLERANCE;
+    const bridge = activeBridge();
 
-    batAPctEl.textContent = `${Math.round(batA)}%`;
-    batBPctEl.textContent = `${Math.round(batB)}%`;
-    batAFillEl.style.width = `${Math.max(0, Math.min(100, batA))}%`;
-    batBFillEl.style.width = `${Math.max(0, Math.min(100, batB))}%`;
+    hudProgressEl.textContent = `${discovered} / ${islands.length}`;
+    hudBearingEl.textContent = `${String(bearing).padStart(3, "0")}° ${degToCardinal(bearing)}`;
+    azimuthSlider.value = String(azimuth);
+    azimuthSlider.disabled = Boolean(bridge) || crossing || phaseComplete;
 
-    batAFillEl.classList.toggle("low", batA < 25);
-    batBFillEl.classList.toggle("low", batB < 25);
-    batBtnA.classList.toggle("active", activeBat === "A");
-    batBtnB.classList.toggle("active", activeBat === "B");
-    batBtnA.classList.toggle("empty", batA <= 0);
-    batBtnB.classList.toggle("empty", batB <= 0);
+    compassNeedleEl.setAttribute("transform", `translate(100,100) rotate(${azimuth})`);
+    compassTargetMarkerEl.setAttribute("transform", `translate(100,100) rotate(${bearing})`);
+    compassAzimuthEl.textContent = `${String(azimuth).padStart(3, "0")}° ${degToCardinal(azimuth)}`;
+    compassBezelEl.classList.toggle("aligned", aligned && !bridge);
 
-    if (isCharging) {
-      chargeBadgeEl.textContent = "RECHARGING";
-      chargeBadgeEl.className = "charge-badge charging";
-    } else if (isMoving) {
-      chargeBadgeEl.textContent = `DRAINING BAT ${activeBat}`;
-      chargeBadgeEl.className = "charge-badge draining";
+    if (bridge) {
+      azimuthDiffEl.textContent = "BRIDGE BUILT";
+      azimuthDiffEl.classList.add("aligned");
+      btnAction.disabled = bridge.progress < 1 || crossing;
+      btnAction.classList.remove("ready");
+      btnAction.classList.add("cross");
+      btnAction.textContent = crossing ? "Crossing…" : "Cross Bridge →";
     } else {
-      chargeBadgeEl.textContent = "STANDBY";
-      chargeBadgeEl.className = "charge-badge";
+      azimuthDiffEl.textContent = aligned ? "ALIGNED" : `Δ ${diff}°`;
+      azimuthDiffEl.classList.toggle("aligned", aligned);
+      btnAction.disabled = !aligned;
+      btnAction.classList.toggle("ready", aligned);
+      btnAction.classList.remove("cross");
+      btnAction.textContent = aligned ? "Build Bridge" : "Align Azimuth";
     }
   }
 
-  // Input
-  const KEY_MAP = {
-    ArrowUp: "up", KeyW: "up",
-    ArrowDown: "down", KeyS: "down",
-    ArrowLeft: "left", KeyA: "left",
-    ArrowRight: "right", KeyD: "right",
-  };
-  const dirBtns = {
-    up: document.querySelector('.dir-btn[data-dir="up"]'),
-    down: document.querySelector('.dir-btn[data-dir="down"]'),
-    left: document.querySelector('.dir-btn[data-dir="left"]'),
-    right: document.querySelector('.dir-btn[data-dir="right"]'),
-  };
-
-  function setDir(dir, active) {
-    input[dir] = active;
-    if (dirBtns[dir]) dirBtns[dir].classList.toggle("active", active);
-    if (active && !hasMoved) {
-      hasMoved = true;
-      controlsHintEl.classList.add("hidden");
-    }
-  }
+  // Events
+  azimuthSlider.addEventListener("input", () => { ensureAudio(); setAzimuth(Number(azimuthSlider.value)); });
+  btnCcw15.addEventListener("click", () => { ensureAudio(); setAzimuth(azimuth - 15); });
+  btnCcw1.addEventListener("click", () => { ensureAudio(); setAzimuth(azimuth - 1); });
+  btnCw1.addEventListener("click", () => { ensureAudio(); setAzimuth(azimuth + 1); });
+  btnCw15.addEventListener("click", () => { ensureAudio(); setAzimuth(azimuth + 15); });
+  btnAction.addEventListener("click", () => { ensureAudio(); triggerAction(); });
 
   window.addEventListener("keydown", (e) => {
-    const dir = KEY_MAP[e.code];
-    if (dir) { e.preventDefault(); ensureAudio(); setDir(dir, true); }
-    else if (e.code === "KeyQ") switchBattery();
-    else if (e.code === "KeyR") loadPhase(currentPhaseIndex);
-    else if ((e.code === "Enter" || e.code === "Space") && status !== "playing") {
-      loadPhase(status === "won" ? currentPhaseIndex + 1 : currentPhaseIndex);
+    if (e.code === "ArrowLeft" || e.code === "KeyA") {
+      e.preventDefault(); ensureAudio(); setAzimuth(azimuth - (e.shiftKey ? 15 : 3));
+    } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+      e.preventDefault(); ensureAudio(); setAzimuth(azimuth + (e.shiftKey ? 15 : 3));
+    } else if (e.code === "Space" || e.code === "Enter") {
+      e.preventDefault(); ensureAudio(); triggerAction();
+    } else if (e.code === "KeyR" && !phaseComplete) {
+      loadPhase(currentPhaseIndex);
     }
   });
-  window.addEventListener("keyup", (e) => {
-    const dir = KEY_MAP[e.code];
-    if (dir) setDir(dir, false);
-  });
-  window.addEventListener("blur", () => {
-    ["up", "down", "left", "right"].forEach((d) => setDir(d, false));
-  });
 
-  Object.entries(dirBtns).forEach(([dir, btn]) => {
-    if (!btn) return;
-    btn.addEventListener("pointerdown", (e) => { e.preventDefault(); ensureAudio(); setDir(dir, true); });
-    btn.addEventListener("pointerup", (e) => { e.preventDefault(); setDir(dir, false); });
-    btn.addEventListener("pointerleave", (e) => { e.preventDefault(); setDir(dir, false); });
-    btn.addEventListener("pointercancel", (e) => { e.preventDefault(); setDir(dir, false); });
-  });
-
-  batBtnA.addEventListener("click", () => switchBattery("A"));
-  batBtnB.addEventListener("click", () => switchBattery("B"));
-  btnSwitchBat.addEventListener("click", () => switchBattery());
   btnRestart.addEventListener("click", () => loadPhase(currentPhaseIndex));
-  btnNextPhase.addEventListener("click", () => {
-    loadPhase(status === "won" ? currentPhaseIndex + 1 : currentPhaseIndex);
-  });
+  btnNextPhase.addEventListener("click", () => loadPhase(currentPhaseIndex + 1));
 
   btnSound.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
@@ -279,213 +340,177 @@
     soundWave2.style.display = soundEnabled ? "block" : "none";
   });
 
-  // Update & Render
-  function update(dt) {
-    worldTime += dt;
-    let isMoving = false;
-    let isCharging = false;
-
-    if (status === "playing") {
-      elapsedTime += dt;
-
-      let ix = 0, iy = 0;
-      if (input.left) ix -= 1;
-      if (input.right) ix += 1;
-      if (input.up) iy -= 1;
-      if (input.down) iy += 1;
-
-      const hasPower = batA > 0 || batB > 0;
-      if ((ix !== 0 || iy !== 0) && hasPower) {
-        isMoving = true;
-        const len = Math.hypot(ix, iy);
-        ix /= len; iy /= len;
-        const speed = 260;
-        player.x = Math.max(0.04, Math.min(0.96, player.x + (ix * speed * dt) / width));
-        player.y = Math.max(0.06, Math.min(0.94, player.y + (iy * speed * dt) / height));
-        player.angle = Math.atan2(iy, ix);
-
-        const drain = phase.drainRate * dt;
-        if (activeBat === "A") {
-          batA = Math.max(0, batA - drain);
-          if (batA <= 0 && batB > 0) activeBat = "B";
-        } else {
-          batB = Math.max(0, batB - drain);
-          if (batB <= 0 && batA > 0) activeBat = "A";
-        }
-
-        if (trail.length === 0 || Math.hypot(player.x - trail[trail.length - 1].x, player.y - trail[trail.length - 1].y) > 0.012) {
-          trail.push({ x: player.x, y: player.y });
-          if (trail.length > 70) trail.shift();
-        }
-      }
-
-      const ps = toScreen(player);
-      const st = toScreen(phase.station);
-      if (Math.hypot(ps.x - st.x, ps.y - st.y) <= phase.station.r) {
-        if (batA < 100 || batB < 100) {
-          isCharging = true;
-          batA = Math.min(100, batA + 34 * dt);
-          batB = Math.min(100, batB + 34 * dt);
-        }
-      }
-
-      checkpoints.forEach((cp) => {
-        if (cp.reached) return;
-        const cs = toScreen(cp);
-        if (Math.hypot(ps.x - cs.x, ps.y - cs.y) <= 34) {
-          cp.reached = true;
-          spawnBurst(cs.x, cs.y, "#6df5c8");
-          playTone([523.25, 659.25], 0.25);
-        }
-      });
-
-      const allReached = checkpoints.every((c) => c.reached);
-      const remainingPct = Math.round((batA + batB) / 2);
-
-      if (allReached && remainingPct > 0) {
-        status = "won";
-        playTone([523.25, 659.25, 783.99, 1046.5], 0.5);
-        const isLast = currentPhaseIndex === PHASES.length - 1;
-        overlayKickerEl.textContent = isLast ? "ALL PHASES COMPLETE" : `PHASE ${currentPhaseIndex + 1} COMPLETE`;
-        overlayTitleEl.textContent = isLast ? "Navigation Master!" : "Checkpoints Cleared!";
-        overlayTimeEl.textContent = formatTime(elapsedTime);
-        overlayBatteryEl.textContent = `${remainingPct}%`;
-        btnNextPhase.textContent = isLast ? "Play Again" : "Next Phase";
-        setTimeout(() => overlayEl.classList.remove("hidden"), 350);
-      } else if (batA <= 0 && batB <= 0 && !isCharging) {
-        status = "failed";
-        playTone([220, 165], 0.35);
-        overlayKickerEl.textContent = "POWER DEPLETED";
-        overlayTitleEl.textContent = "Batteries Empty!";
-        overlayTimeEl.textContent = formatTime(elapsedTime);
-        overlayBatteryEl.textContent = "0%";
-        btnNextPhase.textContent = "Retry Phase";
-        setTimeout(() => overlayEl.classList.remove("hidden"), 250);
-      }
-
-      syncUI(isMoving, isCharging);
-    }
-
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.x += p.vx * dt; p.y += p.vy * dt;
-      p.vx *= 0.94; p.vy *= 0.94;
-      p.life -= dt * 1.1;
-      if (p.life <= 0) particles.splice(i, 1);
-    }
-  }
-
-  function drawMap() {
-    const g = ctx.createRadialGradient(width * 0.5, height * 0.5, 60, width * 0.5, height * 0.5, Math.max(width, height) * 0.72);
-    g.addColorStop(0, "#0f4259");
-    g.addColorStop(1, "#061d29");
-    ctx.fillStyle = g;
+  // Drawing
+  function drawOcean() {
+    const grad = ctx.createRadialGradient(width * 0.5, height * 0.45, 80, width * 0.5, height * 0.5, Math.max(width, height) * 0.78);
+    grad.addColorStop(0, "#1c87a2");
+    grad.addColorStop(0.55, "#115e78");
+    grad.addColorStop(1, "#09354a");
+    ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
-    ctx.strokeStyle = "rgba(120, 210, 230, 0.08)";
+    ctx.strokeStyle = "rgba(218, 244, 250, 0.06)";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    for (let x = 0; x < width; x += 80) { ctx.moveTo(x, 0); ctx.lineTo(x, height); }
-    for (let y = 0; y < height; y += 80) { ctx.moveTo(0, y); ctx.lineTo(width, y); }
+    for (let x = 0; x < width; x += 120) { ctx.moveTo(x, 0); ctx.lineTo(x, height); }
+    for (let y = 0; y < height; y += 120) { ctx.moveTo(0, y); ctx.lineTo(width, y); }
     ctx.stroke();
 
-    ctx.save();
-    ctx.setLineDash([7, 9]);
-    ctx.strokeStyle = "rgba(244, 216, 140, 0.22)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    checkpoints.forEach((cp, i) => {
-      const p = toScreen(cp);
-      if (i === 0) ctx.moveTo(p.x, p.y);
-      else ctx.lineTo(p.x, p.y);
-    });
-    ctx.stroke();
-    ctx.restore();
-
-    if (trail.length > 1) {
-      ctx.strokeStyle = "rgba(69, 243, 255, 0.35)";
-      ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    for (const w of ambientWaves) {
+      const wx = w.rx * width + Math.sin(worldTime * w.speed + w.phase) * 18;
+      const wy = w.ry * height;
+      const alpha = 0.07 + (Math.sin(worldTime * w.speed + w.phase) + 1) * 0.05;
+      ctx.strokeStyle = `rgba(215, 248, 255, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      trail.forEach((t, i) => {
-        const p = toScreen(t);
-        if (i === 0) ctx.moveTo(p.x, p.y);
-        else ctx.lineTo(p.x, p.y);
-      });
+      ctx.moveTo(wx - w.len / 2, wy);
+      ctx.quadraticCurveTo(wx, wy - 6, wx + w.len / 2, wy);
       ctx.stroke();
     }
   }
 
-  function drawStation() {
-    const st = toScreen(phase.station);
-    const r = phase.station.r;
-    const pulse = (worldTime * 0.9) % 1;
+  function drawAimLine() {
+    if (phaseComplete || activeBridge()) return;
+    const from = islands[currentIslandIndex];
+    const p1 = islandPos(from);
+    const rad = ((azimuth - 90) * Math.PI) / 180;
+    const len = Math.max(width, height) * 0.55;
+    const aligned = shortestDiff(azimuth, targetBearingDeg()) <= ALIGN_TOLERANCE;
 
+    ctx.save();
+    ctx.setLineDash([10, 10]);
+    ctx.lineDashOffset = -worldTime * 36;
+    ctx.strokeStyle = aligned ? "rgba(109, 245, 200, 0.85)" : "rgba(244, 216, 140, 0.45)";
+    ctx.lineWidth = aligned ? 3.5 : 2;
     ctx.beginPath();
-    ctx.arc(st.x, st.y, r * (0.65 + pulse * 0.55), 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(69, 243, 255, ${(1 - pulse) * 0.65})`;
-    ctx.lineWidth = 2.5;
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p1.x + Math.cos(rad) * len, p1.y + Math.sin(rad) * len);
     ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(st.x, st.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(32, 201, 151, 0.14)";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(109, 245, 200, 0.6)";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.fillStyle = "#6df5c8";
-    ctx.beginPath();
-    ctx.moveTo(st.x + 3, st.y - 14);
-    ctx.lineTo(st.x - 8, st.y + 2);
-    ctx.lineTo(st.x - 1, st.y + 2);
-    ctx.lineTo(st.x - 4, st.y + 14);
-    ctx.lineTo(st.x + 9, st.y - 2);
-    ctx.lineTo(st.x + 1, st.y - 2);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.font = "700 11px 'Segoe UI', sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#9efce0";
-    ctx.fillText("RECHARGE", st.x, st.y + r - 12);
+    ctx.restore();
   }
 
-  function drawCheckpoints() {
-    checkpoints.forEach((cp) => {
-      const p = toScreen(cp);
-      const r = 24;
+  function drawBridges() {
+    bridges.forEach((b) => {
+      const p1 = islandPos(islands[b.from]);
+      const p2 = islandPos(islands[b.to]);
+      const bx = p1.x + (p2.x - p1.x) * b.progress;
+      const by = p1.y + (p2.y - p1.y) * b.progress;
+
+      ctx.save();
+      ctx.shadowColor = "#45f3ff";
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = "#45f3ff";
+      ctx.lineWidth = 9;
+      ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.arc(p.x, p.y, r + Math.sin(worldTime * 3) * 3, 0, Math.PI * 2);
-      ctx.fillStyle = cp.reached ? "rgba(32, 201, 151, 0.25)" : "rgba(244, 216, 140, 0.18)";
-      ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = cp.reached ? "#6df5c8" : "#f4d88c";
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(bx, by);
       ctx.stroke();
 
-      ctx.font = "800 12px 'Segoe UI', sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = cp.reached ? "#6df5c8" : "#fff6df";
-      ctx.fillText(cp.reached ? "✓" : cp.label, p.x, p.y);
+      ctx.strokeStyle = "#eaffff";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+      ctx.restore();
     });
   }
 
-  function drawPlayer() {
-    const p = toScreen(player);
+  function drawIslands() {
+    islands.forEach((isl, i) => {
+      const pos = islandPos(isl);
+      const r = isl.r;
+      const isNext = i === currentIslandIndex + 1;
+
+      if (!isl.revealed) {
+        // Hidden island veiled in soft ocean mist
+        const pulse = Math.sin(worldTime * 2 + isl.seed) * 4;
+        const g = ctx.createRadialGradient(pos.x, pos.y, r * 0.2, pos.x, pos.y, r + 26 + pulse);
+        g.addColorStop(0, "rgba(210, 238, 248, 0.42)");
+        g.addColorStop(0.6, "rgba(180, 224, 240, 0.2)");
+        g.addColorStop(1, "rgba(180, 224, 240, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, r + 26 + pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (isNext) {
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, r * 0.72 + pulse * 0.5, 0, Math.PI * 2);
+          ctx.setLineDash([6, 6]);
+          ctx.strokeStyle = "rgba(109, 245, 200, 0.55)";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.font = "700 13px 'Segoe UI', sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "rgba(235, 252, 255, 0.8)";
+          ctx.fillText(isl.isFinal ? "HIDDEN ?" : "?", pos.x, pos.y);
+        }
+        return;
+      }
+
+      // Revealed floating island
+      const pulse = Math.sin(worldTime * 2.1 + isl.seed) * 4;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, r + 14 + pulse, 0, Math.PI * 2);
+      ctx.fillStyle = isl.isFinal ? "rgba(255, 225, 125, 0.22)" : "rgba(77, 206, 212, 0.2)";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(pos.x + 6, pos.y + 8, r, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(4, 24, 34, 0.34)";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = "#e8d2a2";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(pos.x - 1, pos.y - 1, r * 0.78, 0, Math.PI * 2);
+      ctx.fillStyle = isl.isFinal ? "#3ea37e" : "#4d8f52";
+      ctx.fill();
+
+      for (let k = 0; k < 5; k++) {
+        const a = isl.seed + k * 1.25;
+        ctx.beginPath();
+        ctx.arc(pos.x + Math.cos(a) * r * 0.35, pos.y + Math.sin(a) * r * 0.35, r * 0.22, 0, Math.PI * 2);
+        ctx.fillStyle = k % 2 === 0 ? "#3c7c44" : "#65ad61";
+        ctx.fill();
+      }
+
+      ctx.font = "700 11px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fff8e8";
+      ctx.fillText(isl.name, pos.x, pos.y + r + 18);
+    });
+  }
+
+  function drawExplorer() {
+    let pos = islandPos(islands[currentIslandIndex]);
+    if (crossing) {
+      const p1 = islandPos(islands[currentIslandIndex]);
+      const p2 = islandPos(islands[currentIslandIndex + 1]);
+      pos = {
+        x: p1.x + (p2.x - p1.x) * crossingProgress,
+        y: p1.y + (p2.y - p1.y) * crossingProgress,
+      };
+    }
+
+    const bob = crossing ? Math.abs(Math.sin(worldTime * 16)) * 4 : Math.sin(worldTime * 3) * 1.5;
     ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(player.angle);
-    ctx.fillStyle = "#45f3ff";
-    ctx.strokeStyle = "#082838";
-    ctx.lineWidth = 2;
+    ctx.translate(pos.x, pos.y - bob);
+    ctx.fillStyle = "#d14234";
     ctx.beginPath();
-    ctx.moveTo(16, 0);
-    ctx.lineTo(-12, 10);
-    ctx.lineTo(-7, 0);
-    ctx.lineTo(-12, -10);
-    ctx.closePath();
+    ctx.arc(0, 0, 11, 0, Math.PI * 2);
     ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#ffe17d";
     ctx.stroke();
     ctx.restore();
   }
@@ -505,11 +530,61 @@
   function loop(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
-    update(dt);
-    drawMap();
-    drawStation();
-    drawCheckpoints();
-    drawPlayer();
+    worldTime += dt;
+
+    if (!phaseComplete) {
+      elapsedTime += dt;
+      hudTimeEl.textContent = formatTime(elapsedTime);
+    }
+
+    bridges.forEach((b) => {
+      if (b.progress < 1) {
+        b.progress = Math.min(1, b.progress + dt * 1.6);
+        if (b.progress >= 1) {
+          islands[b.to].revealed = true;
+          const pos = islandPos(islands[b.to]);
+          spawnBurst(pos.x, pos.y, "#6df5c8");
+          syncUI();
+        }
+      }
+    });
+
+    if (crossing) {
+      crossingProgress = Math.min(1, crossingProgress + dt * 0.95);
+      if (crossingProgress >= 1) {
+        crossing = false;
+        currentIslandIndex += 1;
+        const reached = islands[currentIslandIndex];
+        if (reached.isFinal) {
+          phaseComplete = true;
+          const pos = islandPos(reached);
+          spawnBurst(pos.x, pos.y, "#ffe17d");
+          playTone([523.25, 659.25, 783.99, 1046.5], 0.55);
+          const isLast = currentPhaseIndex === PHASES.length - 1;
+          overlayKickerEl.textContent = isLast ? "EXPEDITION COMPLETE" : `PHASE ${currentPhaseIndex + 1} COMPLETE`;
+          overlayTitleEl.textContent = isLast ? "Master Pathfinder!" : "Hidden Island Reached!";
+          overlayTimeEl.textContent = formatTime(elapsedTime);
+          overlayBridgesEl.textContent = String(bridges.length);
+          btnNextPhase.textContent = isLast ? "Play Again" : "Next Phase";
+          setTimeout(() => overlayEl.classList.remove("hidden"), 450);
+        }
+        syncUI();
+      }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= 0.95; p.vy *= 0.95;
+      p.life -= dt * 0.9;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    drawOcean();
+    drawAimLine();
+    drawBridges();
+    drawIslands();
+    drawExplorer();
     drawParticles();
     requestAnimationFrame(loop);
   }
