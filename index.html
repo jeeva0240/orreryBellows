@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Azimuth — 2D Ocean Navigation</title>
+  <title>Azimuth — Floating Islands Compass Game</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -13,24 +13,24 @@
     <!-- Subtle vignette overlay -->
     <div class="vignette" aria-hidden="true"></div>
 
-    <!-- Top-Left Phase & Title HUD -->
+    <!-- Top-Left Phase & Target Progress HUD -->
     <header class="hud-top-left">
       <div class="brand-badge">
         <span class="phase-label" id="phase-label">PHASE 1 OF 5</span>
-        <h1 class="phase-name" id="phase-name">Sunlit Shoals</h1>
+        <h1 class="phase-name" id="phase-name">Twin Atolls</h1>
       </div>
       <div class="stats-row">
         <div class="stat-pill">
-          <span class="stat-key">DIST</span>
-          <span class="stat-val" id="hud-dist">0.0 nm</span>
+          <span class="stat-key">MATCHED</span>
+          <span class="stat-val" id="hud-matched">0 / 2</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-key">TARGET</span>
+          <span class="stat-val target-val" id="hud-target">045° NE</span>
         </div>
         <div class="stat-pill">
           <span class="stat-key">TIME</span>
           <span class="stat-val" id="hud-time">00:00</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-key">HDG</span>
-          <span class="stat-val" id="hud-hdg">000°</span>
         </div>
       </div>
     </header>
@@ -52,41 +52,52 @@
       </button>
     </div>
 
-    <!-- Bottom-Left: Four Directional Controls -->
-    <div class="controls-pad" aria-label="Directional Controls">
-      <button class="dir-btn dir-up" data-dir="up" aria-label="Steer North">
-        <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
-          <path d="M12 4l-7 10h4.5v6h5v-6H19L12 4z"/>
-        </svg>
-        <span class="dir-key">N</span>
-      </button>
-      <button class="dir-btn dir-left" data-dir="left" aria-label="Steer West">
-        <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
-          <path d="M4 12l10-7v4.5h6v5h-6V19L4 12z"/>
-        </svg>
-        <span class="dir-key">W</span>
-      </button>
-      <div class="dir-center" aria-hidden="true">
-        <span class="dir-center-dot"></span>
+    <!-- Bottom-Left: Azimuth Angle Controls -->
+    <section class="azimuth-panel" aria-label="Azimuth Angle Controls">
+      <div class="panel-header">
+        <span class="panel-title">AZIMUTH CONTROL</span>
+        <span class="panel-diff" id="azimuth-diff">Δ 45°</span>
       </div>
-      <button class="dir-btn dir-right" data-dir="right" aria-label="Steer East">
-        <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
-          <path d="M20 12l-10 7v-4.5H4v-5h6V5l10 7z"/>
-        </svg>
-        <span class="dir-key">E</span>
-      </button>
-      <button class="dir-btn dir-down" data-dir="down" aria-label="Steer South">
-        <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
-          <path d="M12 20l7-10h-4.5V4h-5v6H5l7 10z"/>
-        </svg>
-        <span class="dir-key">S</span>
-      </button>
-    </div>
+
+      <div class="island-tabs" id="island-tabs">
+        <button class="island-tab active" data-index="0" id="tab-0">
+          <span class="tab-dot"></span>
+          <span>Island A</span>
+          <span class="tab-angle" id="tab-angle-0">045°</span>
+        </button>
+        <button class="island-tab" data-index="1" id="tab-1">
+          <span class="tab-dot"></span>
+          <span>Island B</span>
+          <span class="tab-angle" id="tab-angle-1">225°</span>
+        </button>
+      </div>
+
+      <div class="slider-row">
+        <input
+          type="range"
+          id="azimuth-slider"
+          min="0"
+          max="359"
+          step="1"
+          value="0"
+          aria-label="Compass Azimuth Angle"
+        />
+      </div>
+
+      <div class="angle-buttons">
+        <button class="angle-btn" id="btn-ccw-15" title="Rotate -15°">−15°</button>
+        <button class="angle-btn" id="btn-ccw-1" title="Rotate -1°">−1°</button>
+        <button class="angle-btn" id="btn-cw-1" title="Rotate +1°">+1°</button>
+        <button class="angle-btn" id="btn-cw-15" title="Rotate +15°">+15°</button>
+      </div>
+
+      <button class="lock-btn" id="btn-lock">Align &amp; Lock Target</button>
+    </section>
 
     <!-- Bottom-Right: Brass Player Compass -->
     <div class="compass-widget" aria-label="Player Compass">
-      <div class="compass-bezel">
-        <svg id="compass-svg" viewBox="0 0 200 200" width="160" height="160">
+      <div class="compass-bezel" id="compass-bezel">
+        <svg id="compass-svg" viewBox="0 0 200 200" width="176" height="176">
           <defs>
             <radialGradient id="compass-dial" cx="50%" cy="45%" r="55%">
               <stop offset="0%" stop-color="#f8f1df" />
@@ -119,22 +130,20 @@
           <text x="31" y="106" text-anchor="middle" class="compass-cardinal">W</text>
 
           <!-- Compass star decoration -->
-          <g transform="translate(100,100)" opacity="0.22" fill="#5c3f14">
+          <g transform="translate(100,100)" opacity="0.2" fill="#5c3f14">
             <polygon points="0,-52 7,-7 52,0 7,7 0,52 -7,7 -52,0 -7,-7" />
           </g>
 
-          <!-- Ship Heading Indicator (subtle navy triangle on rim) -->
-          <g id="compass-heading" transform="translate(100,100) rotate(0)">
-            <polygon points="0,-82 -6,-70 6,-70" fill="#184e68" opacity="0.85" />
+          <!-- Target Direction Ghost Marker on rim -->
+          <g id="compass-target-marker" transform="translate(100,100) rotate(0)">
+            <polygon points="0,-84 -7,-69 7,-69" fill="#18a37f" stroke="#0c5240" stroke-width="1" />
+            <line x1="0" y1="-69" x2="0" y2="-52" stroke="#18a37f" stroke-width="2" stroke-dasharray="3 3" />
           </g>
 
-          <!-- Target Bearing Needle (crimson/emerald pointing toward destination) -->
+          <!-- Rotatable Player Needle -->
           <g id="compass-needle" transform="translate(100,100) rotate(0)">
-            <!-- North/Target half -->
             <polygon points="0,-64 8,0 0,6 -8,0" fill="#d14234" stroke="#6e1d15" stroke-width="1" />
-            <!-- Counterweight tail -->
             <polygon points="0,50 6,0 0,-6 -6,0" fill="#2c3e50" stroke="#18232d" stroke-width="1" />
-            <!-- Tip highlight -->
             <circle cx="0" cy="-48" r="3" fill="#ffe17d" />
           </g>
 
@@ -144,13 +153,13 @@
         </svg>
       </div>
       <div class="compass-readout">
-        <span id="compass-bearing">045° NE</span>
+        <span id="compass-azimuth">000° N</span>
       </div>
     </div>
 
-    <!-- Brief Onboarding Hint (fades out after first move) -->
+    <!-- Brief Hint -->
     <div id="controls-hint" class="controls-hint">
-      Use <strong>Arrow Keys / WASD</strong> or the <strong>4-way pad</strong> to follow the red compass needle to the beacon
+      Rotate the compass with the <strong>slider</strong>, <strong>buttons</strong>, or <strong>← / → keys</strong> to match both floating islands
     </div>
 
     <!-- Phase Complete / Victory Overlay -->
@@ -164,15 +173,15 @@
           </svg>
         </div>
         <p class="overlay-kicker" id="overlay-kicker">PHASE COMPLETE</p>
-        <h2 class="overlay-title" id="overlay-title">Destination Reached!</h2>
+        <h2 class="overlay-title" id="overlay-title">All Targets Aligned!</h2>
         <div class="overlay-stats">
           <div class="overlay-stat">
             <span class="overlay-stat-label">Time</span>
-            <span class="overlay-stat-value" id="overlay-time">00:18</span>
+            <span class="overlay-stat-value" id="overlay-time">00:12</span>
           </div>
           <div class="overlay-stat">
-            <span class="overlay-stat-label">Distance</span>
-            <span class="overlay-stat-value" id="overlay-distance">12.4 nm</span>
+            <span class="overlay-stat-label">Matched</span>
+            <span class="overlay-stat-value" id="overlay-matched">2 / 2</span>
           </div>
         </div>
         <button id="btn-next-phase" class="primary-btn">Next Phase</button>

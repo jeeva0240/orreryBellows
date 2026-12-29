@@ -7,20 +7,38 @@
   // HUD elements
   const phaseLabelEl = document.getElementById("phase-label");
   const phaseNameEl = document.getElementById("phase-name");
-  const hudDistEl = document.getElementById("hud-dist");
+  const hudMatchedEl = document.getElementById("hud-matched");
+  const hudTargetEl = document.getElementById("hud-target");
   const hudTimeEl = document.getElementById("hud-time");
-  const hudHdgEl = document.getElementById("hud-hdg");
+  const azimuthDiffEl = document.getElementById("azimuth-diff");
+  const compassAzimuthEl = document.getElementById("compass-azimuth");
+  const compassBezelEl = document.getElementById("compass-bezel");
   const compassNeedleEl = document.getElementById("compass-needle");
-  const compassHeadingEl = document.getElementById("compass-heading");
-  const compassBearingEl = document.getElementById("compass-bearing");
+  const compassTargetMarkerEl = document.getElementById("compass-target-marker");
   const compassTicksEl = document.getElementById("compass-ticks");
   const controlsHintEl = document.getElementById("controls-hint");
+
+  const azimuthSlider = document.getElementById("azimuth-slider");
+  const btnCcw15 = document.getElementById("btn-ccw-15");
+  const btnCcw1 = document.getElementById("btn-ccw-1");
+  const btnCw1 = document.getElementById("btn-cw-1");
+  const btnCw15 = document.getElementById("btn-cw-15");
+  const btnLock = document.getElementById("btn-lock");
+
+  const tabBtns = [
+    document.getElementById("tab-0"),
+    document.getElementById("tab-1"),
+  ];
+  const tabAngles = [
+    document.getElementById("tab-angle-0"),
+    document.getElementById("tab-angle-1"),
+  ];
 
   const overlayEl = document.getElementById("phase-overlay");
   const overlayKickerEl = document.getElementById("overlay-kicker");
   const overlayTitleEl = document.getElementById("overlay-title");
   const overlayTimeEl = document.getElementById("overlay-time");
-  const overlayDistEl = document.getElementById("overlay-distance");
+  const overlayMatchedEl = document.getElementById("overlay-matched");
   const btnNextPhase = document.getElementById("btn-next-phase");
   const btnRestart = document.getElementById("btn-restart");
   const btnSound = document.getElementById("btn-sound");
@@ -45,86 +63,48 @@
     compassTicksEl.appendChild(line);
   }
 
-  // Handcrafted Phases (world coordinates relative to center 0,0)
+  // Phases: each has TWO floating islands with compass target angles
   const PHASES = [
     {
-      name: "Sunlit Shoals",
-      start: { x: 0, y: 0 },
-      target: { x: 560, y: -380 },
-      targetRadius: 56,
-      wind: { x: 0, y: 0 },
+      name: "Twin Atolls",
       islands: [
-        { x: 250, y: -220, r: 62, seed: 1.2 },
-        { x: -240, y: -180, r: 48, seed: 2.5 },
-        { x: 340, y: 120, r: 54, seed: 3.1 },
-        { x: 60, y: -420, r: 42, seed: 4.4 },
+        { label: "Island A", targetAngle: 45, rx: -0.24, ry: -0.05, r: 86, seed: 1.1 },
+        { label: "Island B", targetAngle: 225, rx: 0.24, ry: -0.02, r: 82, seed: 2.7 },
       ],
     },
     {
-      name: "Emerald Archipelago",
-      start: { x: -100, y: 120 },
-      target: { x: 760, y: -620 },
-      targetRadius: 52,
-      wind: { x: 10, y: -4 },
+      name: "Emerald Drift",
       islands: [
-        { x: 160, y: -120, r: 74, seed: 5.1 },
-        { x: 400, y: -310, r: 60, seed: 6.3 },
-        { x: 220, y: -490, r: 58, seed: 7.7 },
-        { x: 610, y: -240, r: 66, seed: 8.2 },
-        { x: 520, y: -680, r: 46, seed: 9.4 },
+        { label: "Island A", targetAngle: 120, rx: -0.22, ry: -0.1, r: 84, seed: 3.4 },
+        { label: "Island B", targetAngle: 315, rx: 0.23, ry: 0.02, r: 88, seed: 4.8 },
       ],
     },
     {
-      name: "Twin Reefs",
-      start: { x: 0, y: 0 },
-      target: { x: -840, y: -580 },
-      targetRadius: 50,
-      wind: { x: -14, y: 8 },
+      name: "Sunlit Meridian",
       islands: [
-        { x: -280, y: -140, r: 82, seed: 10.1 },
-        { x: -160, y: -370, r: 70, seed: 11.4 },
-        { x: -530, y: -280, r: 68, seed: 12.8 },
-        { x: -640, y: -580, r: 44, seed: 13.5 },
-        { x: -410, y: -620, r: 56, seed: 14.9 },
-        { x: -790, y: -210, r: 52, seed: 15.2 },
+        { label: "Island A", targetAngle: 18, rx: -0.25, ry: -0.02, r: 80, seed: 5.5 },
+        { label: "Island B", targetAngle: 195, rx: 0.22, ry: -0.08, r: 86, seed: 6.9 },
       ],
     },
     {
-      name: "The Outer Beacon",
-      start: { x: 0, y: 0 },
-      target: { x: 1040, y: 740 },
-      targetRadius: 48,
-      wind: { x: -16, y: -12 },
+      name: "Coral Bearings",
       islands: [
-        { x: 270, y: 180, r: 70, seed: 16.3 },
-        { x: 540, y: 90, r: 64, seed: 17.1 },
-        { x: 420, y: 460, r: 76, seed: 18.6 },
-        { x: 760, y: 390, r: 72, seed: 19.2 },
-        { x: 860, y: 690, r: 46, seed: 20.5 },
-        { x: 640, y: 740, r: 58, seed: 21.8 },
-        { x: 210, y: 540, r: 48, seed: 22.1 },
+        { label: "Island A", targetAngle: 78, rx: -0.2, ry: 0.02, r: 88, seed: 7.2 },
+        { label: "Island B", targetAngle: 264, rx: 0.25, ry: -0.07, r: 82, seed: 8.6 },
       ],
     },
     {
-      name: "Sovereign Atoll",
-      start: { x: 0, y: 0 },
-      target: { x: -1120, y: 820 },
-      targetRadius: 48,
-      wind: { x: 18, y: -14 },
+      name: "Sovereign Horizon",
       islands: [
-        { x: -240, y: 200, r: 76, seed: 23.4 },
-        { x: -480, y: 80, r: 62, seed: 24.7 },
-        { x: -560, y: 420, r: 80, seed: 25.1 },
-        { x: -260, y: 580, r: 58, seed: 26.9 },
-        { x: -840, y: 360, r: 68, seed: 27.3 },
-        { x: -860, y: 680, r: 64, seed: 28.6 },
-        { x: -1110, y: 440, r: 52, seed: 29.2 },
-        { x: -640, y: 840, r: 56, seed: 30.8 },
+        { label: "Island A", targetAngle: 147, rx: -0.24, ry: -0.06, r: 84, seed: 9.3 },
+        { label: "Island B", targetAngle: 342, rx: 0.24, ry: 0.01, r: 86, seed: 10.7 },
       ],
     },
   ];
 
-  // Audio (lightweight Web Audio chimes)
+  const TOLERANCE_DEG = 4;
+
+  // Audio
   let soundEnabled = true;
   let audioCtx = null;
 
@@ -138,96 +118,61 @@
     }
   }
 
-  function playVictoryChime() {
+  function playMatchChime() {
     if (!soundEnabled) return;
     ensureAudio();
     if (!audioCtx) return;
     const now = audioCtx.currentTime;
-    const notes = [523.25, 659.25, 783.99, 1046.5];
-    notes.forEach((freq, i) => {
+    [523.25, 659.25, 783.99].forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now + i * 0.08);
+      gain.gain.setValueAtTime(0.0001, now + i * 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.08 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 0.45);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now + i * 0.08);
+      osc.stop(now + i * 0.08 + 0.5);
+    });
+  }
+
+  function playPhaseCompleteChime() {
+    if (!soundEnabled) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.type = "triangle";
       osc.frequency.setValueAtTime(freq, now + i * 0.1);
       gain.gain.setValueAtTime(0.0001, now + i * 0.1);
-      gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.1 + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.1 + 0.65);
+      gain.gain.exponentialRampToValueAtTime(0.15, now + i * 0.1 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.1 + 0.7);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
       osc.start(now + i * 0.1);
-      osc.stop(now + i * 0.1 + 0.7);
+      osc.stop(now + i * 0.1 + 0.75);
     });
   }
 
-  function playBumpSound() {
-    if (!soundEnabled) return;
-    ensureAudio();
-    if (!audioCtx) return;
-    const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(140, now);
-    osc.frequency.exponentialRampToValueAtTime(65, now + 0.14);
-    gain.gain.setValueAtTime(0.08, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start(now);
-    osc.stop(now + 0.17);
-  }
-
-  // Game State
+  // State
   let currentPhaseIndex = 0;
-  let phase = PHASES[0];
+  let islands = [];
+  let activeIslandIndex = 0;
+  let azimuth = 0; // player compass needle angle (0–359)
   let phaseComplete = false;
   let elapsedTime = 0;
-  let distanceSailed = 0;
-  let hasMoved = false;
   let worldTime = 0;
-  let lastBumpTime = 0;
-
-  const player = {
-    x: 0,
-    y: 0,
-    vx: 0,
-    vy: 0,
-    angle: -Math.PI / 4, // radians (0 = East)
-    radius: 18,
-  };
-
-  const camera = { x: 0, y: 0 };
-
-  // Input State
-  const input = {
-    up: false,
-    down: false,
-    left: false,
-    right: false,
-  };
-
-  // Visual Particles
-  let wakeParticles = [];
-  let celebrationParticles = [];
+  let hasInteracted = false;
+  let particles = [];
   let ambientWaves = [];
-  let wakeTimer = 0;
 
-  function seedAmbientWaves() {
-    ambientWaves = [];
-    for (let i = 0; i < 65; i++) {
-      ambientWaves.push({
-        x: (Math.random() - 0.5) * 2600,
-        y: (Math.random() - 0.5) * 1800,
-        len: 28 + Math.random() * 44,
-        phase: Math.random() * Math.PI * 2,
-        speed: 0.6 + Math.random() * 0.9,
-      });
-    }
-  }
-
-  // Resize canvas cleanly with DPR
   let width = 1280;
   let height = 720;
+
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     width = window.innerWidth;
@@ -238,13 +183,28 @@
   }
   window.addEventListener("resize", resize);
   resize();
-  seedAmbientWaves();
 
-  // Helpers
-  function formatTime(sec) {
-    const m = Math.floor(sec / 60);
-    const s = Math.floor(sec % 60);
-    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  function seedWaves() {
+    ambientWaves = [];
+    for (let i = 0; i < 42; i++) {
+      ambientWaves.push({
+        rx: Math.random(),
+        ry: Math.random(),
+        len: 30 + Math.random() * 44,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.6 + Math.random() * 0.9,
+      });
+    }
+  }
+  seedWaves();
+
+  function normalizeDeg(d) {
+    return ((Math.round(d) % 360) + 360) % 360;
+  }
+
+  function shortestAngleDiff(a, b) {
+    let diff = ((b - a + 540) % 360) - 180;
+    return diff;
   }
 
   function degToCardinal(deg) {
@@ -252,106 +212,211 @@
     return dirs[Math.round(deg / 45) % 8];
   }
 
-  function normalizeAngle(a) {
-    while (a > Math.PI) a -= Math.PI * 2;
-    while (a < -Math.PI) a += Math.PI * 2;
-    return a;
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function islandScreenPos(isl) {
+    const floatX = Math.sin(worldTime * 0.7 + isl.seed) * 14;
+    const floatY = Math.cos(worldTime * 0.95 + isl.seed * 1.3) * 12;
+    return {
+      x: width * 0.5 + isl.rx * Math.min(width, 1280) + floatX,
+      y: height * 0.41 + isl.ry * Math.min(height, 760) + floatY,
+    };
   }
 
   function loadPhase(index) {
     currentPhaseIndex = index % PHASES.length;
-    phase = PHASES[currentPhaseIndex];
+    const def = PHASES[currentPhaseIndex];
+    islands = def.islands.map((item) => ({ ...item, matched: false }));
+    activeIslandIndex = 0;
+    azimuth = 0;
     phaseComplete = false;
     elapsedTime = 0;
-    distanceSailed = 0;
-    player.x = phase.start.x;
-    player.y = phase.start.y;
-    player.vx = 0;
-    player.vy = 0;
-    player.angle = Math.atan2(
-      phase.target.y - phase.start.y,
-      phase.target.x - phase.start.x
-    );
-    camera.x = player.x;
-    camera.y = player.y;
-    wakeParticles = [];
-    celebrationParticles = [];
+    particles = [];
 
     phaseLabelEl.textContent = `PHASE ${currentPhaseIndex + 1} OF ${PHASES.length}`;
-    phaseNameEl.textContent = phase.name;
+    phaseNameEl.textContent = def.name;
     overlayEl.classList.add("hidden");
+    syncUI();
   }
 
-  // Input handlers
-  const KEY_MAP = {
-    ArrowUp: "up",
-    KeyW: "up",
-    ArrowDown: "down",
-    KeyS: "down",
-    ArrowLeft: "left",
-    KeyA: "left",
-    ArrowRight: "right",
-    KeyD: "right",
-  };
-
-  const dirButtons = {
-    up: document.querySelector('.dir-btn[data-dir="up"]'),
-    down: document.querySelector('.dir-btn[data-dir="down"]'),
-    left: document.querySelector('.dir-btn[data-dir="left"]'),
-    right: document.querySelector('.dir-btn[data-dir="right"]'),
-  };
-
-  function setDir(dir, active) {
-    input[dir] = active;
-    if (dirButtons[dir]) {
-      dirButtons[dir].classList.toggle("active", active);
-    }
-    if (active && !hasMoved) {
-      hasMoved = true;
+  function setAzimuth(deg) {
+    if (phaseComplete) return;
+    if (!hasInteracted) {
+      hasInteracted = true;
       controlsHintEl.classList.add("hidden");
     }
+    azimuth = normalizeDeg(deg);
+    syncUI();
   }
 
+  function spawnBurst(x, y) {
+    const colors = ["#6df5c8", "#ffe17d", "#ffffff", "#20c997"];
+    for (let i = 0; i < 36; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 65 + Math.random() * 170;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        size: 3 + Math.random() * 4.5,
+        life: 1,
+        color: colors[i % colors.length],
+      });
+    }
+  }
+
+  function tryLockTarget() {
+    if (phaseComplete) return;
+    const isl = islands[activeIslandIndex];
+    if (!isl || isl.matched) return;
+    const absDiff = Math.abs(shortestAngleDiff(azimuth, isl.targetAngle));
+    if (absDiff <= TOLERANCE_DEG) {
+      isl.matched = true;
+      const pos = islandScreenPos(isl);
+      spawnBurst(pos.x, pos.y);
+
+      const matchedCount = islands.filter((i) => i.matched).length;
+      if (matchedCount === islands.length) {
+        phaseComplete = true;
+        playPhaseCompleteChime();
+        const isLast = currentPhaseIndex === PHASES.length - 1;
+        overlayKickerEl.textContent = isLast
+          ? "VOYAGE COMPLETE"
+          : `PHASE ${currentPhaseIndex + 1} COMPLETE`;
+        overlayTitleEl.textContent = isLast
+          ? "Master Navigator!"
+          : "All Targets Aligned!";
+        overlayTimeEl.textContent = formatTime(elapsedTime);
+        overlayMatchedEl.textContent = `${matchedCount} / ${islands.length}`;
+        btnNextPhase.textContent = isLast ? "Play Again" : "Next Phase";
+        setTimeout(() => overlayEl.classList.remove("hidden"), 450);
+      } else {
+        playMatchChime();
+        const nextIdx = islands.findIndex((i) => !i.matched);
+        if (nextIdx !== -1) activeIslandIndex = nextIdx;
+      }
+      syncUI();
+    }
+  }
+
+  function syncUI() {
+    const active = islands[activeIslandIndex];
+    const matchedCount = islands.filter((i) => i.matched).length;
+
+    azimuthSlider.value = String(azimuth);
+    compassNeedleEl.setAttribute("transform", `translate(100,100) rotate(${azimuth})`);
+    compassAzimuthEl.textContent = `${String(azimuth).padStart(3, "0")}° ${degToCardinal(azimuth)}`;
+
+    hudMatchedEl.textContent = `${matchedCount} / ${islands.length}`;
+
+    if (active) {
+      const targetStr = `${String(active.targetAngle).padStart(3, "0")}° ${degToCardinal(active.targetAngle)}`;
+      hudTargetEl.textContent = targetStr;
+      compassTargetMarkerEl.setAttribute(
+        "transform",
+        `translate(100,100) rotate(${active.targetAngle})`
+      );
+
+      const diff = Math.abs(shortestAngleDiff(azimuth, active.targetAngle));
+      const aligned = diff <= TOLERANCE_DEG && !active.matched;
+      azimuthDiffEl.textContent = active.matched ? "MATCHED" : `Δ ${diff}°`;
+      azimuthDiffEl.classList.toggle("aligned", aligned || active.matched);
+      compassBezelEl.classList.toggle("aligned", aligned);
+      btnLock.classList.toggle("ready", aligned);
+      btnLock.textContent = active.matched
+        ? "Target Locked"
+        : aligned
+        ? "Lock Target Now"
+        : `Align to ${String(active.targetAngle).padStart(3, "0")}°`;
+    }
+
+    islands.forEach((isl, i) => {
+      tabBtns[i].classList.toggle("active", i === activeIslandIndex);
+      tabBtns[i].classList.toggle("matched", isl.matched);
+      tabAngles[i].textContent = isl.matched
+        ? "✓"
+        : `${String(isl.targetAngle).padStart(3, "0")}°`;
+    });
+  }
+
+  // Event listeners
+  azimuthSlider.addEventListener("input", () => {
+    ensureAudio();
+    setAzimuth(Number(azimuthSlider.value));
+  });
+
+  btnCcw15.addEventListener("click", () => {
+    ensureAudio();
+    setAzimuth(azimuth - 15);
+  });
+  btnCcw1.addEventListener("click", () => {
+    ensureAudio();
+    setAzimuth(azimuth - 1);
+  });
+  btnCw1.addEventListener("click", () => {
+    ensureAudio();
+    setAzimuth(azimuth + 1);
+  });
+  btnCw15.addEventListener("click", () => {
+    ensureAudio();
+    setAzimuth(azimuth + 15);
+  });
+
+  btnLock.addEventListener("click", () => {
+    ensureAudio();
+    tryLockTarget();
+  });
+
+  tabBtns.forEach((btn, i) => {
+    btn.addEventListener("click", () => {
+      activeIslandIndex = i;
+      syncUI();
+    });
+  });
+
+  // Click directly on a floating island to select it
+  canvas.addEventListener("click", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    islands.forEach((isl, i) => {
+      const pos = islandScreenPos(isl);
+      if (Math.hypot(mx - pos.x, my - pos.y) <= isl.r + 24) {
+        activeIslandIndex = i;
+        syncUI();
+      }
+    });
+  });
+
+  // Keyboard support
   window.addEventListener("keydown", (e) => {
-    const dir = KEY_MAP[e.code];
-    if (dir) {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") {
       e.preventDefault();
       ensureAudio();
-      setDir(dir, true);
+      setAzimuth(azimuth - (e.shiftKey ? 15 : 3));
+    } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+      e.preventDefault();
+      ensureAudio();
+      setAzimuth(azimuth + (e.shiftKey ? 15 : 3));
+    } else if (e.code === "Space" || e.code === "Enter") {
+      e.preventDefault();
+      if (phaseComplete) {
+        loadPhase(currentPhaseIndex + 1);
+      } else {
+        tryLockTarget();
+      }
     } else if (e.code === "KeyR" && !phaseComplete) {
       loadPhase(currentPhaseIndex);
-    } else if ((e.code === "Enter" || e.code === "Space") && phaseComplete) {
-      loadPhase(currentPhaseIndex + 1);
-    }
-  });
-
-  window.addEventListener("keyup", (e) => {
-    const dir = KEY_MAP[e.code];
-    if (dir) {
-      setDir(dir, false);
-    }
-  });
-
-  window.addEventListener("blur", () => {
-    ["up", "down", "left", "right"].forEach((d) => setDir(d, false));
-  });
-
-  // Pointer support for the 4 directional buttons
-  Object.entries(dirButtons).forEach(([dir, btn]) => {
-    if (!btn) return;
-    const press = (e) => {
+    } else if (e.code === "Tab") {
       e.preventDefault();
-      ensureAudio();
-      setDir(dir, true);
-    };
-    const release = (e) => {
-      e.preventDefault();
-      setDir(dir, false);
-    };
-    btn.addEventListener("pointerdown", press);
-    btn.addEventListener("pointerup", release);
-    btn.addEventListener("pointerleave", release);
-    btn.addEventListener("pointercancel", release);
+      activeIslandIndex = (activeIslandIndex + 1) % islands.length;
+      syncUI();
+    }
   });
 
   btnRestart.addEventListener("click", () => loadPhase(currentPhaseIndex));
@@ -364,487 +429,231 @@
     soundWave2.style.display = soundEnabled ? "block" : "none";
   });
 
-  // Start celebration burst
-  function spawnCelebration(x, y) {
-    const colors = ["#ffe17d", "#5ff0c8", "#ff7b5c", "#ffffff"];
-    for (let i = 0; i < 42; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const spd = 70 + Math.random() * 190;
-      celebrationParticles.push({
-        x,
-        y,
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd,
-        life: 1.0,
-        size: 3 + Math.random() * 4.5,
-        color: colors[i % colors.length],
-      });
-    }
-  }
-
-  // Physics & Update
-  function update(dt) {
-    worldTime += dt;
-
-    if (!phaseComplete) {
-      elapsedTime += dt;
-
-      let ix = 0;
-      let iy = 0;
-      if (input.left) ix -= 1;
-      if (input.right) ix += 1;
-      if (input.up) iy -= 1;
-      if (input.down) iy += 1;
-
-      const accel = 460;
-      if (ix !== 0 || iy !== 0) {
-        const len = Math.hypot(ix, iy);
-        ix /= len;
-        iy /= len;
-        player.vx += ix * accel * dt;
-        player.vy += iy * accel * dt;
-      }
-
-      // Gentle ocean wind drift
-      player.vx += phase.wind.x * dt;
-      player.vy += phase.wind.y * dt;
-
-      // Water drag
-      const drag = Math.pow(0.22, dt);
-      player.vx *= drag;
-      player.vy *= drag;
-
-      // Clamp max speed
-      const maxSpeed = 240;
-      const speed = Math.hypot(player.vx, player.vy);
-      if (speed > maxSpeed) {
-        player.vx = (player.vx / speed) * maxSpeed;
-        player.vy = (player.vy / speed) * maxSpeed;
-      }
-
-      // Move
-      const dx = player.vx * dt;
-      const dy = player.vy * dt;
-      player.x += dx;
-      player.y += dy;
-      distanceSailed += Math.hypot(dx, dy) / 55; // scaled to nautical miles
-
-      // Smoothly rotate ship toward travel direction
-      if (speed > 14) {
-        const desired = Math.atan2(player.vy, player.vx);
-        const diff = normalizeAngle(desired - player.angle);
-        player.angle += diff * Math.min(1, dt * 8.5);
-      }
-
-      // Island collisions (soft bounce off sandy shoals)
-      for (const isl of phase.islands) {
-        const ox = player.x - isl.x;
-        const oy = player.y - isl.y;
-        const dist = Math.hypot(ox, oy);
-        const minDist = isl.r + player.radius;
-        if (dist < minDist && dist > 0.001) {
-          const nx = ox / dist;
-          const ny = oy / dist;
-          player.x = isl.x + nx * minDist;
-          player.y = isl.y + ny * minDist;
-          const dot = player.vx * nx + player.vy * ny;
-          if (dot < 0) {
-            player.vx -= 1.6 * dot * nx;
-            player.vy -= 1.6 * dot * ny;
-            if (worldTime - lastBumpTime > 0.25) {
-              playBumpSound();
-              lastBumpTime = worldTime;
-            }
-          }
-        }
-      }
-
-      // Spawn foam wake particles when moving
-      wakeTimer += dt;
-      if (speed > 20 && wakeTimer > 0.035) {
-        wakeTimer = 0;
-        const sternX = player.x - Math.cos(player.angle) * 18;
-        const sternY = player.y - Math.sin(player.angle) * 18;
-        wakeParticles.push({
-          x: sternX + (Math.random() - 0.5) * 8,
-          y: sternY + (Math.random() - 0.5) * 8,
-          r: 5 + Math.random() * 4,
-          life: 1,
-        });
-      }
-
-      // Check target arrival
-      const distToTarget = Math.hypot(
-        phase.target.x - player.x,
-        phase.target.y - player.y
-      );
-      if (distToTarget <= phase.targetRadius) {
-        phaseComplete = true;
-        playVictoryChime();
-        spawnCelebration(phase.target.x, phase.target.y);
-        const isLast = currentPhaseIndex === PHASES.length - 1;
-        overlayKickerEl.textContent = isLast
-          ? "VOYAGE COMPLETE"
-          : `PHASE ${currentPhaseIndex + 1} COMPLETE`;
-        overlayTitleEl.textContent = isLast
-          ? "Master Navigator!"
-          : "Destination Reached!";
-        overlayTimeEl.textContent = formatTime(elapsedTime);
-        overlayDistEl.textContent = `${distanceSailed.toFixed(1)} nm`;
-        btnNextPhase.textContent = isLast ? "Play Again" : "Next Phase";
-        setTimeout(() => {
-          overlayEl.classList.remove("hidden");
-        }, 420);
-      }
-    }
-
-    // Update wake particles
-    for (let i = wakeParticles.length - 1; i >= 0; i--) {
-      const p = wakeParticles[i];
-      p.life -= dt * 0.9;
-      p.r += dt * 18;
-      if (p.life <= 0) wakeParticles.splice(i, 1);
-    }
-
-    // Update celebration particles
-    for (let i = celebrationParticles.length - 1; i >= 0; i--) {
-      const p = celebrationParticles[i];
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vx *= 0.96;
-      p.vy *= 0.96;
-      p.life -= dt * 0.85;
-      if (p.life <= 0) celebrationParticles.splice(i, 1);
-    }
-
-    // Smooth camera follow
-    camera.x += (player.x - camera.x) * Math.min(1, dt * 6);
-    camera.y += (player.y - camera.y) * Math.min(1, dt * 6);
-
-    // Update HUD & Compass
-    const tx = phase.target.x - player.x;
-    const ty = phase.target.y - player.y;
-    const distNm = Math.hypot(tx, ty) / 55;
-    hudDistEl.textContent = `${distNm.toFixed(1)} nm`;
-    hudTimeEl.textContent = formatTime(elapsedTime);
-
-    // Bearing from North clockwise: atan2(dx, -dy)
-    const targetBearingRad = Math.atan2(tx, -ty);
-    const targetBearingDeg = ((targetBearingRad * 180) / Math.PI + 360) % 360;
-    const shipHeadingDeg =
-      (((player.angle + Math.PI / 2) * 180) / Math.PI + 360) % 360;
-
-    hudHdgEl.textContent = `${String(Math.round(shipHeadingDeg)).padStart(3, "0")}°`;
-    compassNeedleEl.setAttribute(
-      "transform",
-      `translate(100,100) rotate(${targetBearingDeg.toFixed(1)})`
-    );
-    compassHeadingEl.setAttribute(
-      "transform",
-      `translate(100,100) rotate(${shipHeadingDeg.toFixed(1)})`
-    );
-    compassBearingEl.textContent = `${String(
-      Math.round(targetBearingDeg)
-    ).padStart(3, "0")}° ${degToCardinal(targetBearingDeg)}`;
-  }
-
-  // Drawing functions
-  function drawOceanBackground() {
+  // Drawing
+  function drawOcean() {
     const grad = ctx.createRadialGradient(
       width * 0.5,
-      height * 0.45,
-      60,
+      height * 0.42,
+      80,
       width * 0.5,
       height * 0.5,
       Math.max(width, height) * 0.78
     );
-    grad.addColorStop(0, "#197e98");
+    grad.addColorStop(0, "#1c87a2");
     grad.addColorStop(0.55, "#115e78");
-    grad.addColorStop(1, "#0b3d54");
+    grad.addColorStop(1, "#09354a");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle nautical grid lines in world space
-    const gridSize = 180;
-    const startX = Math.floor((camera.x - width / 2) / gridSize) * gridSize;
-    const startY = Math.floor((camera.y - height / 2) / gridSize) * gridSize;
-    ctx.strokeStyle = "rgba(218, 244, 250, 0.065)";
+    // Subtle nautical grid
+    ctx.strokeStyle = "rgba(218, 244, 250, 0.06)";
     ctx.lineWidth = 1;
+    const step = 120;
     ctx.beginPath();
-    for (let x = startX; x < camera.x + width / 2 + gridSize; x += gridSize) {
-      const sx = x - camera.x + width / 2;
-      ctx.moveTo(sx, 0);
-      ctx.lineTo(sx, height);
+    for (let x = 0; x < width; x += step) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
     }
-    for (let y = startY; y < camera.y + height / 2 + gridSize; y += gridSize) {
-      const sy = y - camera.y + height / 2;
-      ctx.moveTo(0, sy);
-      ctx.lineTo(width, sy);
+    for (let y = 0; y < height; y += step) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
     }
     ctx.stroke();
 
-    // Animated drifting wave crests
+    // Animated wave crests
     ctx.lineCap = "round";
     for (const w of ambientWaves) {
-      // Wrap wave positions relative to camera
-      let wx = ((w.x - camera.x + 1300) % 2600 + 2600) % 2600 - 1300 + width / 2;
-      let wy = ((w.y - camera.y + 900) % 1800 + 1800) % 1800 - 900 + height / 2;
-      const sway = Math.sin(worldTime * w.speed + w.phase) * 14;
-      const alpha = 0.08 + (Math.sin(worldTime * w.speed * 1.1 + w.phase) + 1) * 0.05;
+      const wx = w.rx * width + Math.sin(worldTime * w.speed + w.phase) * 18;
+      const wy = w.ry * height;
+      const alpha = 0.07 + (Math.sin(worldTime * w.speed + w.phase) + 1) * 0.05;
       ctx.strokeStyle = `rgba(215, 248, 255, ${alpha.toFixed(3)})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(wx - w.len / 2 + sway, wy);
-      ctx.quadraticCurveTo(wx + sway, wy - 6, wx + w.len / 2 + sway, wy);
+      ctx.moveTo(wx - w.len / 2, wy);
+      ctx.quadraticCurveTo(wx, wy - 6, wx + w.len / 2, wy);
       ctx.stroke();
     }
   }
 
-  function drawBearingLine() {
-    const sx = player.x - camera.x + width / 2;
-    const sy = player.y - camera.y + height / 2;
-    const tx = phase.target.x - camera.x + width / 2;
-    const ty = phase.target.y - camera.y + height / 2;
-    ctx.save();
-    ctx.setLineDash([8, 12]);
-    ctx.lineDashOffset = -worldTime * 28;
-    ctx.strokeStyle = "rgba(244, 216, 140, 0.28)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.lineTo(tx, ty);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawIsland(isl) {
-    const sx = isl.x - camera.x + width / 2;
-    const sy = isl.y - camera.y + height / 2;
-    if (
-      sx + isl.r + 60 < 0 ||
-      sx - isl.r - 60 > width ||
-      sy + isl.r + 60 < 0 ||
-      sy - isl.r - 60 > height
-    ) {
-      return;
-    }
-
+  function drawFloatingIsland(isl, index) {
+    const pos = islandScreenPos(isl);
     const r = isl.r;
-    // Animated shallow water foam ring
-    const pulse = Math.sin(worldTime * 2.2 + isl.seed) * 4;
+    const isActive = index === activeIslandIndex;
+
+    // Gentle expanding halo
+    const pulse = Math.sin(worldTime * 2.2 + isl.seed) * 5;
     ctx.beginPath();
-    ctx.arc(sx, sy, r + 18 + pulse, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(77, 206, 212, 0.22)";
+    ctx.arc(pos.x, pos.y, r + 24 + pulse, 0, Math.PI * 2);
+    ctx.fillStyle = isl.matched
+      ? "rgba(32, 201, 151, 0.22)"
+      : isActive
+      ? "rgba(244, 216, 140, 0.22)"
+      : "rgba(77, 206, 212, 0.16)";
     ctx.fill();
 
+    // Foam ring
     ctx.beginPath();
-    ctx.arc(sx, sy, r + 7 + pulse * 0.5, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(235, 252, 255, 0.42)";
-    ctx.lineWidth = 2.5;
+    ctx.arc(pos.x, pos.y, r + 9 + pulse * 0.5, 0, Math.PI * 2);
+    ctx.strokeStyle = isl.matched
+      ? "rgba(109, 245, 200, 0.75)"
+      : isActive
+      ? "rgba(255, 232, 160, 0.85)"
+      : "rgba(235, 252, 255, 0.45)";
+    ctx.lineWidth = isActive || isl.matched ? 3 : 2;
     ctx.stroke();
 
-    // Soft island shadow
+    // Soft floating shadow
     ctx.beginPath();
-    ctx.arc(sx + 6, sy + 7, r, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(6, 36, 48, 0.35)";
+    ctx.arc(pos.x + 8, pos.y + 12, r, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(4, 24, 34, 0.35)";
     ctx.fill();
 
-    // Sandy beach
+    // Sandy shore
     ctx.beginPath();
-    ctx.arc(sx, sy, r, 0, Math.PI * 2);
-    ctx.fillStyle = "#e6cfa0";
+    ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = "#e8d2a2";
     ctx.fill();
 
-    // Lush inner foliage
+    // Lush green interior
     ctx.beginPath();
-    ctx.arc(sx - 2, sy - 2, r * 0.78, 0, Math.PI * 2);
+    ctx.arc(pos.x - 2, pos.y - 2, r * 0.79, 0, Math.PI * 2);
     ctx.fillStyle = "#4d8f52";
     ctx.fill();
 
-    // Tree canopy clusters
-    for (let i = 0; i < 5; i++) {
-      const a = isl.seed + i * 1.25;
-      const dist = r * 0.34;
-      const tx = sx + Math.cos(a) * dist;
-      const ty = sy + Math.sin(a) * dist;
+    // Foliage clusters
+    for (let i = 0; i < 6; i++) {
+      const a = isl.seed + i * 1.05;
+      const dist = r * 0.46;
       ctx.beginPath();
-      ctx.arc(tx, ty, r * 0.26, 0, Math.PI * 2);
-      ctx.fillStyle = i % 2 === 0 ? "#3a7a42" : "#62a95f";
+      ctx.arc(pos.x + Math.cos(a) * dist, pos.y + Math.sin(a) * dist, r * 0.22, 0, Math.PI * 2);
+      ctx.fillStyle = i % 2 === 0 ? "#3c7c44" : "#65ad61";
       ctx.fill();
     }
-  }
 
-  function drawTarget() {
-    const sx = phase.target.x - camera.x + width / 2;
-    const sy = phase.target.y - camera.y + height / 2;
-    const r = phase.targetRadius;
-
-    // Expanding radar/beacon ripple
-    const ripplePhase = (worldTime * 0.85) % 1;
+    // Embedded island compass dial
+    const dialR = r * 0.42;
     ctx.beginPath();
-    ctx.arc(sx, sy, r * (0.6 + ripplePhase * 1.1), 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(255, 225, 125, ${(1 - ripplePhase) * 0.7})`;
-    ctx.lineWidth = 3;
+    ctx.arc(pos.x, pos.y, dialR, 0, Math.PI * 2);
+    ctx.fillStyle = "#f5ecd7";
+    ctx.fill();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = isl.matched ? "#18a37f" : "#b98a3b";
     ctx.stroke();
 
-    // Glowing emerald harbor zone
-    const glow = ctx.createRadialGradient(sx, sy, 6, sx, sy, r);
-    glow.addColorStop(0, "rgba(95, 240, 200, 0.55)");
-    glow.addColorStop(0.65, "rgba(95, 240, 200, 0.22)");
-    glow.addColorStop(1, "rgba(95, 240, 200, 0)");
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(sx, sy, r, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Dashed target ring
+    // Target arrow on island
+    const tRad = ((isl.targetAngle - 90) * Math.PI) / 180;
     ctx.save();
-    ctx.translate(sx, sy);
-    ctx.rotate(worldTime * 0.35);
-    ctx.setLineDash([10, 8]);
-    ctx.strokeStyle = "#ffe17d";
-    ctx.lineWidth = 3;
+    ctx.translate(pos.x, pos.y);
+    ctx.rotate(tRad);
+    ctx.fillStyle = isl.matched ? "#18a37f" : "#18a37f";
     ctx.beginPath();
-    ctx.arc(0, 0, r - 6, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-
-    // Center brass/crimson beacon buoy
-    ctx.beginPath();
-    ctx.arc(sx, sy, 14, 0, Math.PI * 2);
-    ctx.fillStyle = "#d14234";
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "#f4d88c";
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(sx, sy, 5, 0, Math.PI * 2);
-    ctx.fillStyle = "#fff7d1";
-    ctx.fill();
-  }
-
-  function drawWake() {
-    for (const p of wakeParticles) {
-      const sx = p.x - camera.x + width / 2;
-      const sy = p.y - camera.y + height / 2;
-      ctx.beginPath();
-      ctx.arc(sx, sy, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(225, 250, 255, ${(p.life * 0.28).toFixed(3)})`;
-      ctx.fill();
-    }
-  }
-
-  function drawShip() {
-    const sx = player.x - camera.x + width / 2;
-    const sy = player.y - camera.y + height / 2;
-    const bob = Math.sin(worldTime * 4) * 1.4;
-
-    ctx.save();
-    ctx.translate(sx, sy + bob);
-    ctx.rotate(player.angle);
-
-    // Water shadow
-    ctx.save();
-    ctx.translate(4, 6);
-    ctx.fillStyle = "rgba(4, 24, 34, 0.35)";
-    ctx.beginPath();
-    ctx.moveTo(26, 0);
-    ctx.quadraticCurveTo(8, 15, -20, 11);
-    ctx.lineTo(-24, 0);
-    ctx.lineTo(-20, -11);
-    ctx.quadraticCurveTo(8, -15, 26, 0);
+    ctx.moveTo(dialR - 5, 0);
+    ctx.lineTo(-8, -7);
+    ctx.lineTo(-4, 0);
+    ctx.lineTo(-8, 7);
+    ctx.closePath();
     ctx.fill();
     ctx.restore();
 
-    // Wooden hull
-    ctx.fillStyle = "#8a522a";
-    ctx.strokeStyle = "#4d2b13";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(25, 0);
-    ctx.quadraticCurveTo(8, 14, -20, 10);
-    ctx.lineTo(-23, 0);
-    ctx.lineTo(-20, -10);
-    ctx.quadraticCurveTo(8, -14, 25, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    // Live player needle preview on the selected island
+    if (isActive && !isl.matched) {
+      const pRad = ((azimuth - 90) * Math.PI) / 180;
+      ctx.save();
+      ctx.translate(pos.x, pos.y);
+      ctx.rotate(pRad);
+      ctx.strokeStyle = "#d14234";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-10, 0);
+      ctx.lineTo(dialR - 4, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
 
-    // Deck planking
-    ctx.fillStyle = "#c99762";
+    // Center brass pin
     ctx.beginPath();
-    ctx.moveTo(19, 0);
-    ctx.quadraticCurveTo(5, 10, -17, 7);
-    ctx.lineTo(-19, 0);
-    ctx.lineTo(-17, -7);
-    ctx.quadraticCurveTo(5, -10, 19, 0);
-    ctx.closePath();
+    ctx.arc(pos.x, pos.y, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#5c3f14";
     ctx.fill();
 
-    // Billowing canvas sail
-    ctx.fillStyle = "#fbf4e4";
-    ctx.strokeStyle = "#d9cbb0";
+    // Floating label badge above island
+    const badgeY = pos.y - r - 28;
+    const text = isl.matched
+      ? `${isl.label} · MATCHED ✓`
+      : `${isl.label} · ${String(isl.targetAngle).padStart(3, "0")}° ${degToCardinal(isl.targetAngle)}`;
+    ctx.font = "700 13px 'Segoe UI', system-ui, sans-serif";
+    const tw = ctx.measureText(text).width + 24;
+    ctx.fillStyle = isl.matched
+      ? "rgba(18, 125, 96, 0.9)"
+      : isActive
+      ? "rgba(9, 44, 62, 0.92)"
+      : "rgba(9, 44, 62, 0.72)";
+    ctx.strokeStyle = isl.matched
+      ? "#6df5c8"
+      : isActive
+      ? "#f4d88c"
+      : "rgba(244, 216, 140, 0.35)";
     ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(3, -15);
-    ctx.quadraticCurveTo(15, 0, 3, 15);
-    ctx.quadraticCurveTo(6, 0, 3, -15);
-    ctx.closePath();
+    roundRect(pos.x - tw / 2, badgeY - 14, tw, 28, 14);
     ctx.fill();
     ctx.stroke();
 
-    // Mast cap
-    ctx.beginPath();
-    ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
-    ctx.fillStyle = "#5c361a";
-    ctx.fill();
-
-    // Fluttering crimson pennant
-    const flutter = Math.sin(worldTime * 8) * 3;
-    ctx.fillStyle = "#d14234";
-    ctx.beginPath();
-    ctx.moveTo(0, -1.5);
-    ctx.lineTo(-13, flutter);
-    ctx.lineTo(0, 1.5);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.restore();
+    ctx.fillStyle = isl.matched ? "#ffffff" : "#fff6df";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, pos.x, badgeY);
   }
 
-  function drawCelebration() {
-    for (const p of celebrationParticles) {
-      const sx = p.x - camera.x + width / 2;
-      const sy = p.y - camera.y + height / 2;
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function drawParticles() {
+    for (const p of particles) {
       ctx.globalAlpha = Math.max(0, p.life);
       ctx.fillStyle = p.color;
       ctx.beginPath();
-      ctx.arc(sx, sy, p.size, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
   }
 
-  function render() {
-    drawOceanBackground();
-    drawBearingLine();
-    for (const isl of phase.islands) {
-      drawIsland(isl);
-    }
-    drawTarget();
-    drawWake();
-    drawShip();
-    drawCelebration();
-  }
-
-  // Main Loop
   let lastTime = performance.now();
   function loop(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
-    update(dt);
-    render();
+    worldTime += dt;
+
+    if (!phaseComplete) {
+      elapsedTime += dt;
+      hudTimeEl.textContent = formatTime(elapsedTime);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.95;
+      p.vy *= 0.95;
+      p.life -= dt * 0.9;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    drawOcean();
+    islands.forEach((isl, i) => drawFloatingIsland(isl, i));
+    drawParticles();
+
     requestAnimationFrame(loop);
   }
 
