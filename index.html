@@ -3,29 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Azimuth — Four Islands Tower Link</title>
+  <title>Azimuth — Mysterious Sea Chart</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="game-root">
-    <canvas id="scene-canvas"></canvas>
+    <canvas id="chart-canvas"></canvas>
 
     <div class="vignette" aria-hidden="true"></div>
 
-    <!-- Top-Left Phase & Link HUD -->
+    <!-- Top-Left Phase & Discovery HUD -->
     <header class="hud-top-left">
       <div class="brand-badge">
-        <span class="phase-label" id="phase-label">PHASE 1 OF 4</span>
-        <h1 class="phase-name" id="phase-name">Four Spires</h1>
+        <span class="phase-label" id="phase-label">CHART 1 OF 4</span>
+        <h1 class="phase-name" id="phase-name">The Veiled Meridian</h1>
       </div>
       <div class="stats-row">
         <div class="stat-pill">
-          <span class="stat-key">BRIDGES</span>
-          <span class="stat-val" id="hud-bridges">0 / 4</span>
+          <span class="stat-key">SYMBOLS</span>
+          <span class="stat-val" id="hud-symbols">0 / 3</span>
         </div>
         <div class="stat-pill">
           <span class="stat-key">BEARING</span>
-          <span class="stat-val target-val" id="hud-bearing">000°</span>
+          <span class="stat-val target-val" id="hud-bearing">???°</span>
         </div>
         <div class="stat-pill">
           <span class="stat-key">TIME</span>
@@ -43,7 +43,7 @@
           <path id="sound-wave-2" d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
         </svg>
       </button>
-      <button id="btn-restart" class="icon-btn" title="Restart Phase (R)" aria-label="Restart Phase">
+      <button id="btn-restart" class="icon-btn" title="Restart Chart (R)" aria-label="Restart Chart">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="23 4 23 10 17 10"></polyline>
           <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
@@ -51,18 +51,11 @@
       </button>
     </div>
 
-    <!-- Bottom-Left: Transit Scope & Bridge Alignment Panel -->
-    <section class="scope-panel" aria-label="Transit Scope Controls">
+    <!-- Bottom-Left: Compass & Transit Scope Reveal Controls -->
+    <section class="scope-panel" aria-label="Transit Scope Reveal Controls">
       <div class="panel-header">
-        <span class="panel-title">TRANSIT SCOPE &amp; BRIDGES</span>
-        <span class="panel-status" id="panel-status">Δ 0°</span>
-      </div>
-
-      <div class="bridge-tabs">
-        <button class="bridge-tab active" id="tab-0" data-index="0">1→2</button>
-        <button class="bridge-tab" id="tab-1" data-index="1">2→3</button>
-        <button class="bridge-tab" id="tab-2" data-index="2">3→4</button>
-        <button class="bridge-tab" id="tab-3" data-index="3">4→1</button>
+        <span class="panel-title">TRANSIT SCOPE SCANNER</span>
+        <span class="panel-status" id="panel-status">SCANNING…</span>
       </div>
 
       <div class="slider-row">
@@ -80,16 +73,16 @@
       <div class="controls-row">
         <div class="angle-buttons">
           <button class="angle-btn" id="btn-ccw-15">−15°</button>
-          <button class="angle-btn" id="btn-ccw-1">−1°</button>
-          <button class="angle-btn" id="btn-cw-1">+1°</button>
+          <button class="angle-btn" id="btn-ccw-2">−2°</button>
+          <button class="angle-btn" id="btn-cw-2">+2°</button>
           <button class="angle-btn" id="btn-cw-15">+15°</button>
         </div>
-        <button class="action-btn" id="btn-action" disabled>Align Scope</button>
+        <button class="reveal-btn" id="btn-reveal" disabled>Sweep Chart</button>
       </div>
     </section>
 
     <!-- Bottom-Right Brass Compass -->
-    <div class="compass-widget" aria-label="Alignment Compass">
+    <div class="compass-widget" aria-label="Sea Chart Compass">
       <div class="compass-bezel" id="compass-bezel">
         <svg id="compass-svg" viewBox="0 0 200 200" width="166" height="166">
           <defs>
@@ -117,8 +110,7 @@
           <text x="31" y="106" text-anchor="middle" class="compass-cardinal">W</text>
 
           <g id="compass-target-marker" transform="translate(100,100) rotate(0)">
-            <polygon points="0,-84 -7,-69 7,-69" fill="#18a37f" stroke="#0c5240" stroke-width="1" />
-            <line x1="0" y1="-69" x2="0" y2="-52" stroke="#18a37f" stroke-width="2" stroke-dasharray="3 3" />
+            <polygon points="0,-84 -7,-69 7,-69" fill="#d9a441" stroke="#6d4a17" stroke-width="1" />
           </g>
 
           <g id="compass-needle" transform="translate(100,100) rotate(0)">
@@ -138,25 +130,25 @@
 
     <!-- Brief Hint -->
     <div id="controls-hint" class="controls-hint">
-      Connect all <strong>4 floating islands</strong> with laser bridges, then click <strong>Activate Tower</strong>!
+      Sweep the <strong>transit scope</strong> (slider or <strong>← / →</strong>) to uncover concealed pathways, hidden symbols, and the <strong>secret island</strong>
     </div>
 
     <!-- Phase Complete Overlay -->
     <div id="phase-overlay" class="overlay hidden" role="dialog" aria-modal="true">
       <div class="overlay-card">
-        <p class="overlay-kicker" id="overlay-kicker">PHASE COMPLETE</p>
-        <h2 class="overlay-title" id="overlay-title">Navigation Tower Online!</h2>
+        <p class="overlay-kicker" id="overlay-kicker">CHART DECODED</p>
+        <h2 class="overlay-title" id="overlay-title">Secret Island Discovered!</h2>
         <div class="overlay-stats">
           <div class="overlay-stat">
             <span class="overlay-stat-label">Time</span>
-            <span class="overlay-stat-value" id="overlay-time">00:22</span>
+            <span class="overlay-stat-value" id="overlay-time">00:18</span>
           </div>
           <div class="overlay-stat">
-            <span class="overlay-stat-label">Bridges</span>
-            <span class="overlay-stat-value" id="overlay-bridges">4 / 4</span>
+            <span class="overlay-stat-label">Symbols</span>
+            <span class="overlay-stat-value" id="overlay-symbols">3 / 3</span>
           </div>
         </div>
-        <button id="btn-next-phase" class="primary-btn">Next Phase</button>
+        <button id="btn-next-phase" class="primary-btn">Next Sea Chart</button>
       </div>
     </div>
   </div>
